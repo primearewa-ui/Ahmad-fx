@@ -1,0 +1,12 @@
+{
+  "name": "socio",
+  "version": "17.0.0",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "build": "node build.js"
+  },
+  "dependencies": {
+    "web-push": "^3.6.7"
+  }
+}

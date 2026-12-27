@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#05050a">
+  <meta name="description" content="Socio — share moments, stories, photos and videos with your community.">
+  <title>Socio — Creator Community</title>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  
+  
+  <link rel="icon" type="image/png" href="/assets/ama-icon.png">
+  <link rel="apple-touch-icon" href="/assets/ama-icon.png">
+  <link rel="stylesheet" href="/assets/styles.css">
+  <link rel="stylesheet" href="/assets/socio.css">
+  <link rel="stylesheet" href="/assets/v12.css">
+  <link rel="stylesheet" href="/assets/v13.css">
+  <link rel="stylesheet" href="/assets/v14.css">
+  <link rel="stylesheet" href="/assets/v15.css">
+  <link rel="stylesheet" href="/assets/v16.css">
+  <link rel="stylesheet" href="/assets/v17.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="/env.js"></script>
+  <script>
+  /* Socio v14 boot gate — (1) hides the app until we know whether to show Login or Welcome (no more flash of the
+     feed before the Welcome page) and (2) "Trust this device": if the person chose NOT to trust this device, their
+     saved login is wiped as soon as the app/tab was closed (sessionStorage only survives while it stays open). */
+  (function(){
+    try{
+      document.documentElement.classList.add('v14-boot');
+      var trust=localStorage.getItem('socio.trust');
+      var alive=sessionStorage.getItem('socio.alive');
+      var returning=/access_token=|refresh_token=|[?&]code=|type=recovery/.test(location.href);
+      if(trust==='0' && !alive && !returning){
+        Object.keys(localStorage).forEach(function(k){ if(/^sb-.*-auth-token/.test(k)) localStorage.removeItem(k); });
+      }
+      sessionStorage.setItem('socio.alive','1');
+      setTimeout(function(){ document.documentElement.classList.remove('v14-boot'); },9000);   /* safety net */
+    }catch(e){ document.documentElement.classList.remove('v14-boot'); }
+  })();
+  </script>
+</head>
+<body data-theme="rainbow">
+  <div id="v14-splash" aria-hidden="true"><img class="v14-splash-logo" src="/assets/ama-logo.png" alt=""><div class="v14-splash-bar"><i></i></div></div>
+
+  <div id="auth-screen" class="auth-screen" style="display:none">
+    <div class="auth-card">
+      <div class="auth-brand"><img class="brand-logo" src="/assets/logo.svg" alt=""> Socio</div>
+      <div id="auth-env-warning" class="auth-warning"></div>
+      <h2 id="auth-title">Welcome back</h2>
+      <div id="auth-tabs" class="auth-tabs"><button id="tab-login" type="button" class="active" onclick="authTab('login')">Log in</button><button id="tab-signup" type="button" onclick="authTab('signup')">Sign up</button></div>
+      <form id="auth-form" onsubmit="authSubmit(event)" >
+        <div class="form-group" id="auth-username-group" style="display:none"><label for="auth-username">Username</label><div class="v14-genrow"><input id="auth-username" class="form-control" autocomplete="username" maxlength="30" placeholder="We pick one for you — or type your own"><button type="button" class="btn btn-secondary" id="auth-gen" title="Generate another username"><i class="fa-solid fa-dice"></i></button></div></div>
+        <div class="form-group" id="auth-email-group"><label for="auth-email">Email</label><input id="auth-email" class="form-control" type="email" autocomplete="email" placeholder="you@example.com" required></div>
+        <div class="form-group" id="auth-pass-group"><label for="auth-password" id="auth-pass-label">Password</label><div class="pass-wrap"><input id="auth-password" class="form-control" type="password" autocomplete="current-password" minlength="6" placeholder="At least 6 characters" required><button type="button" onclick="togglePass(this)">Show</button></div></div>
+        <div class="form-group" id="auth-pass2-group" style="display:none"><label for="auth-password2">Confirm password</label><input id="auth-password2" class="form-control" type="password" autocomplete="new-password" minlength="6"></div>
+        <label class="v14-trust" id="auth-trust-row"><input id="auth-trust" type="checkbox" checked><span><strong>Trust this device</strong><small>Stay signed in here. Untick it on a shared phone or computer — you will be logged out automatically when you close the app.</small></span></label>
+        <button class="btn" id="auth-submit" type="submit" style="width:100%;justify-content:center">Log in</button>
+        <p id="auth-msg" class="auth-msg" role="status" aria-live="polite"></p>
+      </form>
+      <div id="auth-links" class="auth-links"></div>
+      <div id="auth-social"><div class="auth-divider"><span>or continue with</span></div><div class="auth-oauth"><button type="button" class="btn btn-secondary" onclick="oauth('github')"><i class="fa-brands fa-github"></i> GitHub</button></div></div>
+    </div>
+  </div>
+  <!-- Welcome Screen Overlay -->
+  <div id="welcome-screen" style="display:none" aria-label="Welcome">
+    <div class="v14-orb o1"></div><div class="v14-orb o2"></div><div class="v14-orb o3"></div>
+    <div class="v14-wcard">
+      <img class="v14-ama" src="/assets/ama-logo.png" alt="AMA team logo">
+      <div class="welcome-hello">Welcome to</div>
+      <div class="welcome-logo"><img class="brand-logo" src="/assets/logo.svg" alt=""> Socio</div>
+      <div class="welcome-user" id="welcome-user"></div>
+      <div class="welcome-tagline">Share photos, videos, stories and reels. Discover creators, chat, and watch videos — all in one place.</div>
+      <button class="btn-enter" onclick="enterApp()">Get started <i class="fa-solid fa-arrow-right"></i></button>
+      <div class="welcome-countdown" id="welcome-countdown">Opening automatically in 6 seconds…</div>
+    </div>
+  </div>
+
+  <div class="app-container">
+    <!-- Sidebar -->
+    <div class="sidebar">
+      <div>
+        <div class="brand"><img class="brand-logo" src="/assets/logo.svg" alt=""> Socio</div>
+        <nav class="nav-links">
+          <a class="nav-item active" onclick="switchView('feed')"><i class="fa-solid fa-house"></i> Home Feed</a>
+          <a class="nav-item" onclick="switchView('reels')"><i class="fa-solid fa-clapperboard"></i> Reels</a>
+          <a class="nav-item" onclick="switchView('live')"><i class="fa-solid fa-tower-broadcast"></i> Live</a>
+          <a class="nav-item" onclick="switchView('explore')"><i class="fa-solid fa-compass"></i> Explore</a>
+          <a class="nav-item" onclick="switchView('saved')"><i class="fa-regular fa-bookmark"></i> Saved</a>
+          <a class="nav-item" onclick="switchView('notifications')"><i class="fa-regular fa-bell"></i> Notifications</a>
+          <a class="nav-item" onclick="switchView('messages')"><i class="fa-solid fa-paper-plane"></i> Messages</a>
+          <a class="nav-item" onclick="switchView('profile')"><i class="fa-solid fa-user"></i> Profile</a>
+          <a class="nav-item" onclick="switchView('friends')"><i class="fa-solid fa-user-group"></i> Friends & groups</a>
+          <a class="nav-item" onclick="switchView('settings')"><i class="fa-solid fa-gear"></i> Settings</a>
+          <a class="nav-item" onclick="openModal('create-post-modal')"><i class="fa-solid fa-square-plus"></i> Create</a>
+        </nav>
+        <div id="v14-bots-nav" class="v14-bots-nav"></div>
+      </div>
+
+    </div>
+
+    <!-- Main Content Area -->
+    <div class="main-content">
+
+      <!-- View: Home Feed -->
+      <div id="view-feed" class="view-pane active">
+        <div id="feed-greeting" class="feed-greeting"></div>
+        <div class="topbar">
+          <div class="search-wrap"><i class="fa-solid fa-magnifying-glass" style="color:var(--text-muted)"></i><input id="global-search" type="search" placeholder="Search people, captions, hashtags..." oninput="searchContent(this.value)"></div>
+          <div class="top-actions"><button class="icon-btn" title="Notifications" onclick="showNotifications()"><i class="fa-regular fa-bell"></i></button><button class="btn" onclick="openModal('create-post-modal')"><i class="fa-solid fa-plus"></i><span> Create</span></button></div>
+        </div>
+        <div class="card" style="padding:5px 8px"><div class="stories" id="stories-strip">
+          <button class="story add" onclick="openStoryComposer()"><div class="story-ring"><i class="fa-solid fa-plus"></i></div><span class="story-name">Your story</span></button>
+        </div></div>
+        <div class="feed-container" id="feed-posts"></div>
+      </div>
+
+      <!-- View: Reels -->
+      <div id="view-reels" class="view-pane">
+        <div class="reels-wrap">
+          <div class="reels-container" id="reels-container"></div>
+          <div class="reel-nav"><button class="icon-btn" onclick="reelStep(-1)" title="Previous reel"><i class="fa-solid fa-chevron-up"></i></button><button class="icon-btn" onclick="toggleReelPlay()" title="Pause / play"><i class="fa-solid fa-pause"></i></button><button class="icon-btn" onclick="reelStep(1)" title="Next reel"><i class="fa-solid fa-chevron-down"></i></button></div>
+        </div>
+        <p class="reel-hint">Scroll or use the arrows to see more · tap a reel to pause / play · drag the bar to seek</p>
+      </div>
+
+      <!-- View: Watch -->
+      <div id="view-live" class="view-pane"></div>
+
+      <div id="view-watch" class="view-pane">
+        <div class="topbar"><h2>Watch</h2></div>
+        <div class="card">
+          <div class="watch-stage" id="watch-stage">
+            <video id="watch-player" controls playsinline preload="metadata"></video>
+            <iframe id="watch-embed" src="about:blank" allow="autoplay; picture-in-picture; fullscreen" allowfullscreen title="Embedded video"></iframe>
+            <div class="watch-empty"><i class="fa-solid fa-circle-play" style="font-size:3rem;margin-bottom:10px"></i><p>Pick a video from the playlist, choose one from your device, or paste a link.</p></div>
+          </div>
+          <h3 id="watch-title" style="margin-top:14px">Nothing playing</h3>
+          <p id="watch-sub" class="muted-line"></p>
+          <div class="engage-row" id="watch-engage" style="display:none">
+            <button class="engage-btn" id="watch-like" onclick="watchLike()"><i class="fa-regular fa-heart"></i> <span id="watch-like-count">0</span></button>
+            <span class="engage-stat" title="Comments"><i class="fa-regular fa-comment"></i> <span id="watch-comment-count">0</span></span>
+            <span class="engage-stat" title="Views"><i class="fa-regular fa-eye"></i> <span id="watch-view-count">0</span></span>
+            <button class="engage-btn" onclick="watchShare()"><i class="fa-regular fa-paper-plane"></i> Share</button>
+          </div>
+          <div class="watch-controls">
+            <label class="upload-btn"><i class="fa-solid fa-folder-open"></i> Upload video to Watch<input id="watch-file" type="file" accept="video/*,audio/*" hidden multiple onchange="watchFromFile(this)"></label>
+          </div>
+          <div class="watch-controls">
+            <input id="watch-url" class="form-control" type="url" placeholder="Paste a video link (.mp4, .webm or YouTube)" onkeydown="if(event.key==='Enter')watchFromUrl()">
+            <button class="btn" onclick="watchFromUrl()"><i class="fa-solid fa-play"></i> Play</button>
+          </div>
+          <div class="watch-controls">
+            <button class="btn btn-secondary" onclick="watchSkip(-10)"><i class="fa-solid fa-backward"></i> 10s</button>
+            <button class="btn btn-secondary" onclick="watchSkip(10)">10s <i class="fa-solid fa-forward"></i></button>
+            <select id="watch-speed" class="form-control" onchange="setWatchSpeed(this.value)" aria-label="Playback speed"><option value="0.5">0.5x</option><option value="0.75">0.75x</option><option value="1" selected>1x</option><option value="1.25">1.25x</option><option value="1.5">1.5x</option><option value="2">2x</option></select>
+            <label class="muted-line" style="display:flex;gap:6px;align-items:center"><input id="watch-loop" type="checkbox" onchange="setWatchLoop(this.checked)"> Loop</label>
+            <button class="btn btn-secondary" onclick="watchPip()" title="Picture in picture"><i class="fa-solid fa-up-right-from-square"></i> Mini player</button>
+            <button class="btn btn-secondary" onclick="watchFullscreen()" title="Fullscreen"><i class="fa-solid fa-expand"></i></button>
+          </div>
+        </div>
+        <div class="card" id="watch-comments-card" style="display:none"><h3 id="watch-comments-title">Comments</h3>
+          <form class="cmt-form" onsubmit="addWatchComment(event)"><input id="watch-comment-input" class="form-control" placeholder="Add a comment..." maxlength="500" aria-label="Add a comment"><button class="btn" type="submit"><i class="fa-solid fa-paper-plane"></i> Post</button></form>
+          <div id="watch-comment-list"></div></div>
+        <div class="card"><h3 style="margin-bottom:12px">Watch library</h3><div id="watch-list"></div></div>
+      </div>
+
+      <!-- View: DM Messages -->
+      <div id="view-messages" class="view-pane">
+        <div class="dm-layout card" style="padding: 0;">
+          <div class="dm-inbox">
+            <div class="dm-inbox-header"><i class="fa-solid fa-paper-plane"></i> Messages</div>
+            <div class="dm-inbox-search"><input id="chat-search" class="form-control" type="search" placeholder="Search chats..." oninput="renderChatList(this.value)" aria-label="Search chats"></div>
+            <div class="dm-list" id="dm-list"></div>
+          </div>
+          <div class="dm-window">
+            <div class="dm-window-header" id="dm-window-header">
+              <img id="dm-active-avatar" src="" class="avatar" alt="Chat profile">
+              <strong id="dm-active-title">Select a conversation</strong>
+              <div class="dm-header-actions"><button id="chat-ai-toggle" onclick="toggleChatAI()" title="Turn chat AI on or off">AI: OFF</button><button id="group-edit-button" onclick="editActiveGroup()" title="Edit group" style="display:none"><i class="fa-solid fa-gear"></i></button><button onclick="startCall('audio')" title="Audio call"><i class="fa-solid fa-phone"></i></button><button onclick="startCall('video')" title="Video call"><i class="fa-solid fa-video"></i></button></div>
+            </div>
+            <div class="dm-messages" id="dm-messages-container"></div>
+            <div id="reply-bar" class="reply-bar"><div><strong id="reply-name"></strong><span id="reply-text"></span></div><button onclick="cancelReply()" aria-label="Cancel reply"><i class="fa-solid fa-xmark"></i></button></div>
+            <div class="dm-input-bar">
+              <button class="btn btn-secondary" id="group-add-bottom" onclick="openAddGroupMembers()" title="Add a person" style="display:none;padding:9px 12px"><i class="fa-solid fa-plus"></i></button>
+              <label class="attach-btn" title="Attach file or document"><i class="fa-solid fa-paperclip"></i><input id="dm-attachment" type="file" accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.txt,.zip" hidden onchange="sendAttachment(this)"></label>
+              <input type="text" id="dm-input" class="form-control" placeholder="Write a message..." aria-label="Write a message">
+              <button class="btn" onclick="sendMessage()" aria-label="Send message"><i class="fa-solid fa-paper-plane"></i></button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- View: Explore -->
+      <div id="view-explore" class="view-pane">
+        <div class="topbar"><h2>Explore</h2><div class="search-wrap"><i class="fa-solid fa-magnifying-glass"></i><input type="search" placeholder="Search posts and hashtags..." oninput="searchContent(this.value)"></div></div>
+        <div class="card"><h3 style="margin-bottom:8px">Discover creators</h3><input id="explore-people-search" class="form-control" type="search" placeholder="Search people..." oninput="renderPeople(this.value,'explore-people')" aria-label="Search people" style="margin-bottom:12px"><div id="explore-people"></div></div><div class="card"><h3>Explore your feed</h3><p style="color:var(--text-muted);margin-top:6px">Use the search bar above to find captions, keywords and hashtags in posts.</p><button class="btn" style="margin-top:14px" onclick="switchView('feed')">Browse feed</button></div>
+      </div>
+      <!-- View: Saved Posts -->
+      <div id="view-saved" class="view-pane"><h2 style="margin-bottom:8px">Saved posts</h2><p style="color:var(--text-muted);margin-bottom:18px">Posts you bookmark are collected here on this device.</p><div id="saved-posts-container" class="feed-container"></div></div>
+      <!-- View: Notifications -->
+      <div id="view-notifications" class="view-pane"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;gap:10px"><h2>Notifications</h2><button class="btn btn-secondary" onclick="clearNotifications()">Clear all</button></div><div class="card" id="notifications-list"></div></div>
+<div id="view-userprofile" class="view-pane"></div>
+      <div id="view-dashboard" class="view-pane"></div>
+<!-- View: Profile -->
+      <div id="view-profile" class="view-pane">
+        <div class="card">
+          <div class="profile-cover"></div>
+          <div class="profile-main">
+            <img id="prof-display-img" src="/assets/logo.svg" class="avatar profile-photo-click" style="width: 100px; height: 100px;cursor:pointer" onclick="profilePhotoMenu()" title="Change or remove profile photo" alt="Your profile photo">
+            <div>
+              <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 12px; flex-wrap:wrap">
+                <h2 id="prof-display-username">@username</h2>
+                <button class="btn btn-secondary" onclick="openModal('edit-profile-modal')">Edit Profile</button>
+                <button class="btn btn-secondary" id="prof-menu-btn" onclick="Socio.openHub('account')"><i class="fa-solid fa-bars"></i> Menu</button>
+              </div>
+              <p id="prof-display-name" style="font-weight: 700;">Your Name</p>
+              <p id="prof-display-bio" style="color: var(--text-muted); margin-top: 4px;">Building future web experiences. 🚀</p>
+              <div style="display: flex; gap: 15px; margin-top: 10px; font-size: 0.85rem; color: var(--primary);">
+                <span id="prof-display-category"><i class="fa-solid fa-briefcase"></i> Digital Creator</span>
+                <span id="prof-display-location"><i class="fa-solid fa-location-dot"></i> San Francisco, CA</span>
+              </div>
+              <div class="profile-stats"><span><strong id="profile-post-count">0</strong> posts</span><button class="profile-stat-button" onclick="showFollowList('followers')"><strong id="profile-followers">0</strong> followers</button><button class="profile-stat-button" onclick="showFollowList('following')"><strong id="profile-following">0</strong> following</button></div>
+            </div>
+          </div>
+          <h3 style="margin:18px 0 10px">Your posts</h3><div id="profile-grid" class="profile-grid"><div class="empty-state" style="grid-column:1/-1">Your published posts will appear here.</div></div>
+        </div>
+      </div>
+
+      <!-- Friends and groups -->
+      <div id="view-friends" class="view-pane">
+        <div class="topbar"><h2>Friends & groups</h2><button class="btn" onclick="openModal('group-modal');editingGroupId=null;document.getElementById('group-modal-title').textContent='Create a group';document.getElementById('group-save-button').textContent='Create group';document.getElementById('group-name').value='';document.getElementById('group-members').value='';document.getElementById('group-photo').value=''"><i class="fa-solid fa-plus"></i> Create group</button></div>
+        <div class="card">
+          <div class="section-heading"><div><h3>Discover people</h3><p class="muted-line">Everyone who has joined Socio is listed here. Type to filter.</p></div></div>
+          <input id="people-search" class="form-control" type="search" placeholder="Search people..." oninput="renderPeople(this.value)" aria-label="Search people">
+          <div id="people-results" style="margin-top:12px"></div>
+        </div>
+        <div class="grid-two-social">
+          <div class="card"><div class="section-heading"><h3>Following</h3><span class="badge">You follow</span></div><div id="following-list"></div></div>
+          <div class="card"><div class="section-heading"><h3>Followers</h3></div><div id="followers-list"></div></div>
+        </div>
+        <div class="card"><div class="section-heading"><h3>Your groups</h3><button class="btn btn-secondary" onclick="openModal('group-modal');editingGroupId=null;document.getElementById('group-modal-title').textContent='Create a group';document.getElementById('group-save-button').textContent='Create group'"><i class="fa-solid fa-plus"></i> New group</button></div><div id="groups-list"></div></div>
+      </div>
+
+      <!-- Settings -->
+      <div id="view-settings" class="view-pane">
+        <div class="topbar"><h2>Settings</h2><button class="btn btn-secondary" onclick="resetNovaSettings()"><i class="fa-solid fa-rotate-left"></i> Reset</button></div>
+        <div class="card settings-card">
+          <h3>Appearance</h3><p class="muted-line">Choose a look for Socio. Your choice is saved on this device.</p>
+          <div class="theme-grid">
+            <button class="theme-choice" onclick="setTheme('cyberpunk')"><span class="theme-swatch sw-cyber"></span>Cyberpunk</button>
+            <button class="theme-choice" onclick="setTheme('pastel')"><span class="theme-swatch sw-pastel"></span>Pastel</button>
+            <button class="theme-choice" onclick="setTheme('gold')"><span class="theme-swatch sw-gold"></span>Gold</button>
+            <button class="theme-choice" onclick="setTheme('dark')"><span class="theme-swatch sw-dark"></span>Dark</button>
+            <button class="theme-choice" onclick="setTheme('ocean')"><span class="theme-swatch sw-ocean"></span>Ocean</button>
+            <button class="theme-choice" onclick="setTheme('forest')"><span class="theme-swatch sw-forest"></span>Forest</button>
+            <button class="theme-choice" onclick="setTheme('glass')"><span class="theme-swatch sw-glass"></span>Glass</button>
+            <button class="theme-choice" onclick="setTheme('rainbow')"><span class="theme-swatch sw-rainbow"></span>Rainbow</button>
+            <button class="theme-choice" onclick="setTheme('sunshine')"><span class="theme-swatch sw-sunshine"></span>Sunshine</button>
+            <button class="theme-choice" onclick="setTheme('sakura')"><span class="theme-swatch sw-sakura"></span>Sakura</button>
+            <button class="theme-choice" onclick="setTheme('aurora')"><span class="theme-swatch sw-aurora"></span>Aurora</button>
+            <button class="theme-choice" onclick="setTheme('mono')"><span class="theme-swatch sw-mono"></span>Black</button>
+            <button class="theme-choice" onclick="setTheme('paper')"><span class="theme-swatch sw-paper"></span>White</button>
+            <button class="theme-choice v14-legend-choice" onclick="setTheme('legendary')"><span class="theme-swatch sw-legendary"></span>Legendary</button>
+          </div>
+          <label class="setting-row"><span><strong>Solid panels</strong><small>Turn off transparency and blur everywhere. The Black and White themes are always solid.</small></span><input id="opt-solid" type="checkbox" onchange="Socio.setSolid(this.checked)"></label>
+          <div class="setting-row"><span><strong>Opacity</strong><small>Make panels more transparent — works with every theme</small></span><div style="min-width:150px"><input id="glass-opacity" type="range" min="20" max="100" value="100" oninput="setTransparency(this.value)" style="width:100%"><small id="glass-opacity-label">100% opacity</small></div></div>
+          <div class="setting-row"><span><strong>Message header colour</strong><small>Choose a colour for chat headers</small></span><input id="message-header-color" type="color" value="#172033" onchange="setMessageHeaderColor(this.value)"></div>
+        </div>
+        <div class="card settings-card">
+          <h3>Creator dashboard</h3><p class="muted-line" style="margin:8px 0 14px">See who viewed your profile, who watched your videos, your post counts and whether you are eligible to get paid.</p><button class="btn" onclick="switchView('dashboard')"><i class="fa-solid fa-chart-line"></i> Open dashboard</button>
+        </div>
+
+        <div class="card settings-card" id="v14-anim-card">
+          <h3><i class="fa-solid fa-wand-magic-sparkles"></i> Animation</h3><p class="muted-line">Make the whole app glow and move in the colour you choose.</p>
+          <label class="setting-row"><span><strong>Colour animation</strong><small>Animated background and glowing accents</small></span><input id="v14-anim-on" type="checkbox"></label>
+          <div class="setting-row"><span><strong>Colour</strong><small>Pick the animation colour</small></span><input id="v14-anim-color" type="color" value="#38bdf8"></div>
+          <div class="v14-swatches" id="v14-anim-swatches"></div>
+          <div class="setting-row"><span><strong>Style</strong><small>How the colour moves</small></span><select id="v14-anim-style" class="form-control" style="max-width:190px"><option value="aurora">Aurora flow</option><option value="pulse">Soft pulse</option><option value="shift">Colour shift</option><option value="neon">Neon edges</option></select></div>
+          <div class="setting-row"><span><strong>Speed</strong><small id="v14-anim-speed-l">Normal</small></span><input id="v14-anim-speed" type="range" min="1" max="5" value="3" style="min-width:130px"></div>
+        </div>
+
+        <div class="card settings-card" id="v14-lang-card">
+          <h3><i class="fa-solid fa-language"></i> Language</h3><p class="muted-line">Choose the language of the whole app. Translation is done automatically by Google Translate, so you need an internet connection.</p>
+          <input id="v14-lang-search" class="form-control" type="search" placeholder="Search a language…" style="margin:10px 0">
+          <select id="v14-lang" class="form-control" size="1"></select>
+          <p class="muted-line" id="v14-lang-note" style="margin-top:8px"></p>
+        </div>
+
+        <div class="card settings-card" id="v16-api-card">
+          <h3><i class="fa-solid fa-key"></i> API</h3><p class="muted-line">Use <strong>your own</strong> AI key for the chat AI, captions and suggestions. Works with Gemini, ChatGPT (OpenAI), Claude, Grok, Meta Llama (via Groq / OpenRouter), DeepSeek, Mistral or any OpenAI-compatible service. Saved only on this device.</p>
+          <div class="setting-row" style="border:0"><span><strong>Provider</strong></span><select id="v16-api-prov" class="form-control" style="max-width:220px"><option value="auto">Auto-detect from key</option><option value="gemini">Gemini (Google)</option><option value="openai">ChatGPT (OpenAI)</option><option value="anthropic">Claude (Anthropic)</option><option value="xai">Grok (xAI)</option><option value="groq">Llama (Groq)</option><option value="openrouter">Meta / any model (OpenRouter)</option><option value="together">Llama (Together)</option><option value="deepseek">DeepSeek</option><option value="mistral">Mistral</option><option value="custom">Custom (OpenAI-compatible)</option></select></div>
+          <div class="v14-keyrow"><input id="v16-api-key" class="form-control" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your API key here"></div>
+          <div id="v16-api-extra" style="display:none"><input id="v16-api-model" class="form-control" placeholder="Model name (optional, e.g. gpt-4o-mini)" style="margin-top:8px"><input id="v16-api-base" class="form-control" placeholder="https://your-provider.com/v1/chat/completions" style="margin-top:8px;display:none"></div>
+          <div class="v14-btnrow"><button class="btn" id="v16-api-save" type="button"><i class="fa-solid fa-floppy-disk"></i> Save key</button><button class="btn btn-secondary" id="v16-api-test" type="button"><i class="fa-solid fa-vial"></i> Test</button><button class="btn btn-secondary" id="v16-api-get" type="button"><i class="fa-solid fa-arrow-up-right-from-square"></i> Get key</button><button class="btn btn-secondary" id="v16-api-show" type="button" style="display:none"><i class="fa-solid fa-eye"></i> Show / change (password)</button><button class="btn danger-btn" id="v16-api-clear" type="button" style="display:none">Remove</button></div>
+          <p class="muted-line" id="v16-api-status" style="margin-top:8px"></p>
+        </div>
+
+        <div class="card settings-card" id="v14-online-card">
+          <h3><i class="fa-regular fa-face-smile"></i> Online emoji</h3><p class="muted-line">Choose what people see next to your name when you are online.</p>
+          <div class="v14-emojis" id="v14-online-emojis"></div>
+          <div class="v14-btnrow"><input id="v14-online-custom" class="form-control" maxlength="4" placeholder="Or type your own emoji" style="max-width:220px"><button class="btn btn-secondary" id="v14-online-reset" type="button">Back to green dot</button></div>
+        </div>
+
+        <div class="card settings-card" id="v14-admin-card" style="display:none">
+          <h3><i class="fa-solid fa-user-shield"></i> Admin · automatic bans</h3><p class="muted-line">Accounts are suspended automatically after 20 reports (1 week), 40 reports (2 weeks) and 100 reports (permanent). Unban an account here.</p>
+          <div id="v14-admin-list"></div>
+          <div class="v14-btnrow"><input id="v14-admin-user" class="form-control" placeholder="@username to unban" style="max-width:240px"><button class="btn" id="v14-admin-unban" type="button">Unban</button></div>
+        </div>
+
+        <div class="card settings-card" id="v16-contact-card">
+          <h3><i class="fa-solid fa-address-card"></i> Contact info on my profile</h3><p class="muted-line">People who open your profile see this at the bottom. Everything is off until you switch it on.</p>
+          <label class="setting-row v15-switch-row"><span><strong>Show my email</strong></span><input id="v16-show-email" type="checkbox"></label>
+          <div class="setting-row"><span><strong>Phone number</strong></span><input id="v16-phone" class="form-control" type="tel" placeholder="+234 …" style="max-width:200px"></div>
+          <label class="setting-row v15-switch-row"><span><strong>Show my phone number</strong></span><input id="v16-show-phone" type="checkbox"></label>
+          <div class="v14-btnrow"><button class="btn" id="v16-contact-save" type="button">Save</button></div>
+        </div>
+
+        <div class="card settings-card" id="v16-cast-card">
+          <h3><i class="fa-solid fa-tower-broadcast"></i> Cast</h3><p class="muted-line">Give someone a key so they can <strong>watch</strong> your account — your profile, posts and messages — without being able to send, post or comment. You can delete the key at any time and everyone using it is removed at once.</p>
+          <div class="v14-btnrow"><button class="btn" id="v16-cast-new" type="button"><i class="fa-solid fa-key"></i> Create a Cast key</button><button class="btn btn-secondary" id="v16-cast-open" type="button"><i class="fa-solid fa-eye"></i> Enter a Cast key</button></div>
+          <div id="v16-cast-mine" style="margin-top:12px"></div>
+          <div id="v16-cast-list" style="margin-top:12px"></div>
+        </div>
+
+        <div class="card settings-card">
+          <h3>Account</h3><p id="account-info" class="muted-line" style="margin:8px 0 14px"></p>
+          <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" onclick="openAccounts()"><i class="fa-solid fa-users-gear"></i> Switch / add account</button><button class="btn btn-secondary" onclick="changePasswordEmail()"><i class="fa-solid fa-key"></i> Change password</button><button class="btn danger-btn" onclick="logout()"><i class="fa-solid fa-right-from-bracket"></i> Log out</button></div>
+        </div>
+        <div class="card settings-card">
+          <h3>Privacy & notifications</h3>
+          <label class="setting-row"><span><strong>Private account</strong><small>When on, only your friends (people you follow and people who follow you) can see your posts and stories.</small></span><input id="setting-private" type="checkbox" onchange="saveSettings()"></label>
+          <label class="setting-row"><span><strong>Notifications</strong><small>Enable in-app notification preferences</small></span><input id="setting-notifications" type="checkbox" onchange="saveSettings()" checked></label>
+          <label class="setting-row"><span><strong>Reduce motion</strong><small>Reduce interface animations</small></span><input id="setting-reduced-motion" type="checkbox" onchange="saveSettings()"></label>
+          <p id="settings-status" class="muted-line" style="display:none"></p>
+          <button class="btn btn-secondary" onclick="saveSettings()" style="margin-top:12px">Save settings</button>
+        </div>
+
+        <div class="card settings-card" id="v15-glass-card">
+          <h3><i class="fa-solid fa-droplet"></i> Transparency &amp; privacy</h3>
+          <label class="setting-row v15-switch-row"><span><strong>High transparency</strong><small>Extra see-through, iOS-style glass everywhere. Off = normal glass.</small></span><input id="v15-hi" type="checkbox"></label>
+          <label class="setting-row v15-switch-row"><span><strong>Send read receipts</strong><small>Show the blue ticks when you read a message. Turn off to read in private.</small></span><input id="v15-receipts" type="checkbox" checked></label>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Edit Profile Modal -->
+  <div id="edit-profile-modal" class="modal-overlay">
+    <div class="modal-body">
+      <div class="modal-header">
+        <h3>Edit Profile</h3>
+        <i class="fa-solid fa-xmark" style="cursor: pointer;" onclick="closeModal('edit-profile-modal')"></i>
+      </div>
+      <form onsubmit="saveProfile(event)">
+        <div class="form-group">
+          <label>Profile Picture</label>
+          <div style="margin-top:9px"><label class="file-label"><i class="fa-solid fa-image"></i> Upload profile picture <input id="avatar-file" class="hidden-file" type="file" accept="image/*" onchange="previewAvatarFile(this)"></label><small class="muted-line" style="display:block;margin-top:8px">Choose an image from your device. No image link needed.</small><div id="avatar-preview" style="margin-top:10px"></div></div><input type="hidden" id="edit-avatar" value="">
+        </div>
+        <div class="form-group">
+          <label>Display Name</label>
+          <input type="text" id="edit-name" class="form-control" value="Your Name">
+        </div>
+        <div class="form-group">
+          <label>Username</label>
+          <input type="text" id="edit-username" class="form-control" value="@username">
+        </div>
+        <div class="form-group">
+          <label>Bio</label>
+          <textarea id="edit-bio" class="form-control" rows="3">Building future web experiences. 🚀</textarea>
+        </div>
+        <div class="form-group">
+          <label>Category</label>
+          <input type="text" id="edit-category" class="form-control" value="Digital Creator">
+        </div>
+        <div class="form-group">
+          <label>Location</label>
+          <input type="text" id="edit-location" class="form-control" value="San Francisco, CA">
+        </div>
+        <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px;">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('edit-profile-modal')">Cancel</button>
+          <button type="submit" class="btn">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Create Post Modal -->
+  <div id="create-post-modal" class="modal-overlay">
+    <div class="modal-body">
+      <div class="modal-header"><h3>Create a post</h3><i class="fa-solid fa-xmark" style="cursor:pointer" onclick="closeModal('create-post-modal')"></i></div>
+      <form onsubmit="publishPost(event)">
+        <div class="form-group"><label>What are you sharing?</label><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" id="mode-post" class="btn" onclick="setPostMode('post')"><i class="fa-regular fa-image"></i> Post</button><button type="button" id="mode-reel" class="btn btn-secondary" onclick="setPostMode('reel')"><i class="fa-solid fa-clapperboard"></i> Reel (video only)</button></div></div>
+        <div class="form-group"><label id="post-file-label">Choose a photo or video</label><input id="post-file" class="form-control" type="file" accept="image/*,video/*" onchange="previewPostFile(this)"><small style="display:block;color:var(--text-muted);margin-top:6px">Uploads are stored in this browser on this device.</small><div id="post-preview" style="margin-top:10px"></div></div>
+        <div class="form-group"><label>Or paste media URL</label><input id="post-url" class="form-control" type="url" placeholder="https://...image.jpg or video.mp4"></div>
+        <div class="form-group"><label>Caption and hashtags</label><textarea id="post-caption-input" class="form-control" rows="3" maxlength="2000" placeholder="What would you like to share?"></textarea><button type="button" class="btn btn-secondary" style="margin-top:8px" onclick="suggestCaption()"><i class="fa-solid fa-wand-magic-sparkles"></i> Suggest a caption</button></div>
+        <button type="submit" class="btn" style="width:100%;justify-content:center"><i class="fa-solid fa-paper-plane"></i> <span id="post-submit-label">Publish Post</span></button>
+      </form>
+    </div>
+  </div>
+
+  <div id="story-compose-modal" class="modal-overlay"><div class="modal-body"><div class="modal-header"><h3>Add to your story</h3><i class="fa-solid fa-xmark" style="cursor:pointer" onclick="closeModal('story-compose-modal')"></i></div><form onsubmit="publishStory(event)"><div class="form-group"><label>Photo or video</label><input id="story-file" class="form-control" type="file" accept="image/*,video/*" required></div><div class="form-group"><label>Caption</label><input id="story-caption" class="form-control" maxlength="180" placeholder="Add a little context..."></div><button class="btn" type="submit" style="width:100%;justify-content:center">Share Story</button></form></div></div>
+  <div id="story-viewer" class="story-viewer" onclick="if(event.target===this)closeStory()"><div class="story-viewer-inner"><button class="story-close" onclick="closeStory()"><i class="fa-solid fa-xmark"></i></button><button id="delete-current-story" class="story-delete-btn" style="display:none" onclick="deleteCurrentStory()"><i class="fa-solid fa-trash"></i> Delete story</button><div id="story-viewer-media" style="width:100%;height:100%"></div><div id="story-viewer-caption" class="story-viewer-caption"></div><div id="story-reply-panel" class="story-reply-panel"><div id="story-reply-list" class="story-reply-list"></div><form id="story-reply-form" onsubmit="replyToStory(event)"><input id="story-reply-input" class="form-control" maxlength="500" placeholder="Reply to this story..."><button class="btn" type="submit" aria-label="Send story reply"><i class="fa-solid fa-paper-plane"></i></button></form></div></div></div>
+  <div id="call-modal" class="modal-overlay"><div class="modal-body call-modal-content"><div class="modal-header"><h3 id="call-kind-title">Audio call</h3><button class="post-delete-btn" onclick="endCall()" aria-label="Close call"><i class="fa-solid fa-xmark"></i></button></div><img id="call-avatar" class="call-avatar" src="" alt="Contact"><video id="call-preview" autoplay muted playsinline style="display:none;width:100%;max-height:220px;object-fit:cover;border-radius:14px;margin:10px 0"></video><h2 id="call-contact-name">Contact</h2><p id="call-status" class="muted-line">Connecting call interface...</p><p class="muted-line" style="margin-top:8px">Calling is not connected yet. A WebRTC signaling service is required for live calls.</p><div class="call-actions"><button onclick="toggleCallMute(this)" title="Mute"><i class="fa-solid fa-microphone"></i></button><button class="end-call" onclick="endCall()" title="End call"><i class="fa-solid fa-phone-slash"></i></button><button onclick="toggleCallVideo(this)" title="Camera"><i class="fa-solid fa-video"></i></button></div></div></div>
+  <div id="group-modal" class="modal-overlay"><div class="modal-body"><div class="modal-header"><h3 id="group-modal-title">Create a group</h3><button class="post-delete-btn" onclick="closeModal('group-modal')"><i class="fa-solid fa-xmark"></i></button></div><form onsubmit="saveGroup(event)"><div class="form-group"><label>Group profile picture</label><input id="group-photo" class="form-control" type="file" accept="image/*"></div><div class="form-group"><label>Group name</label><input id="group-name" class="form-control" maxlength="60" required placeholder="e.g. Weekend Creators"></div><div class="form-group"><label>Add members (usernames separated by commas)</label><input id="group-members" class="form-control" placeholder="@friend1, @friend2"><div id="group-member-picker" class="member-picker"></div></div><div class="form-group"><label>Member limit <small class="muted-line">(optional)</small></label><div class="v14-genrow"><input id="group-limit" class="form-control" type="number" min="2" max="5000" placeholder="No limit"><button type="button" class="btn btn-secondary" id="group-limit-skip">Skip</button></div><small class="muted-line">Set the most people who can join, or tap Skip for no limit. Share the invite link after creating the group.</small></div><button class="btn" type="submit" style="width:100%;justify-content:center" id="group-save-button">Create group</button></form></div></div>
+  <input id="profile-photo-input" type="file" accept="image/*" hidden>
+  <div id="group-member-modal" class="modal-overlay"><div class="modal-body"><div class="modal-header"><h3>Add people to group</h3><button class="post-delete-btn" onclick="closeModal('group-member-modal')"><i class="fa-solid fa-xmark"></i></button></div><p class="muted-line">Enter usernames separated by commas.</p><input id="group-add-members" class="form-control" placeholder="@username1, @username2" style="margin:12px 0"><div id="group-add-picker" class="member-picker" style="margin-bottom:12px"></div><button class="btn" onclick="addGroupMembers()">Add members</button></div></div>
+  <div id="photo-menu-modal" class="modal-overlay"><div class="modal-body" style="max-width:380px"><div class="modal-header"><h3>Profile photo</h3><button class="post-delete-btn" onclick="closeModal('photo-menu-modal')" aria-label="Close"><i class="fa-solid fa-xmark"></i></button></div><div style="text-align:center"><img id="photo-menu-preview" class="call-avatar" src="" alt="Your profile photo"></div><div class="photo-menu-actions"><button class="btn" onclick="chooseNewProfilePhoto()"><i class="fa-solid fa-camera"></i> Update photo</button><button class="btn btn-secondary danger" onclick="removeProfilePhoto()"><i class="fa-solid fa-trash"></i> Delete photo</button><button class="btn btn-secondary" onclick="closeModal('photo-menu-modal')">Cancel</button></div></div></div>
+  <div id="confirm-modal" class="modal-overlay"><div class="modal-body" style="max-width:380px"><div class="modal-header"><h3 id="confirm-title">Confirm</h3></div><p id="confirm-text" class="muted-line"></p><div style="display:flex;gap:10px;justify-content:flex-end;margin-top:18px"><button class="btn btn-secondary" onclick="closeModal('confirm-modal')">Cancel</button><button class="btn danger-btn" id="confirm-ok">OK</button></div></div></div>
+  <div id="post-view-modal" class="modal-overlay"><div class="modal-body" style="max-width:560px"><div class="modal-header"><h3 id="pv-title">Post</h3><button class="post-delete-btn" onclick="closeModal('post-view-modal');document.getElementById('pv-media').innerHTML=''" aria-label="Close"><i class="fa-solid fa-xmark"></i></button></div><div id="pv-media"></div><p id="pv-caption" style="margin-top:10px"></p><p id="pv-meta" class="muted-line"></p></div></div>
+  <div id="toast-message" class="toast" role="status" aria-live="polite"></div>
+
+  
+  
+  
+  
+  <script src="/assets/app.js"></script>
+  <script src="/assets/v6.js"></script>
+  <script src="/assets/v7.js"></script>
+  <script src="/assets/v8.js"></script>
+  <script src="/assets/v9.js"></script>
+  <script src="/assets/v10.js"></script>
+  <script src="/assets/legal.js"></script>
+  <script src="/assets/v11-core.js"></script>
+  <script src="/assets/v11-calls.js"></script>
+  <script src="/assets/v11-safety.js"></script>
+  <script src="/assets/studio-engine.js"></script>
+  <script src="/assets/studio-ui.js"></script>
+  <script src="/assets/live.js"></script>
+  <script src="/assets/sociobot-core.js"></script>
+  <script src="/assets/v11-fixes.js"></script>
+  <script src="/assets/bots.js"></script>
+  <script src="/assets/v12.js"></script>
+  <script src="/assets/v12-live.js"></script>
+  <script src="/assets/v13.js"></script>
+  <script src="/assets/v14.js"></script>
+  <script src="/assets/v15.js"></script>
+  <script src="/assets/themes17.js"></script>
+  <script src="/assets/v16.js"></script>
+  <script src="/assets/v17.js"></script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+<!--socioapp {"name":"Tip Counter","slug":"tip-counter","icon":"💡","description":"A tiny demo app","bot":""} -->
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  body{font-family:system-ui,sans-serif;margin:0;padding:24px;background:#111827;color:#fff;text-align:center}
+  button{font-size:1.1rem;padding:12px 22px;border:0;border-radius:12px;background:#38bdf8;color:#000;font-weight:700;cursor:pointer}
+</style></head>
+<body>
+  <h1 id="hi">Hello 👋</h1>
+  <p>You pressed the button <strong id="n">0</strong> times.</p>
+  <button id="b">Press me</button>
+<script>
+  let n = 0;
+  Socio.ready(async (user) => {
+    document.getElementById('hi').textContent = 'Hello ' + (user.name || user.username) + ' 👋';
+    n = Number(await Socio.storage.get('count')) || 0;
+    document.getElementById('n').textContent = n;
+  });
+  document.getElementById('b').onclick = async () => {
+    n++; document.getElementById('n').textContent = n;
+    await Socio.storage.set('count', n);
+    if (n === 5) Socio.toast('5 presses! 🎉');
+  };
+</script>
+</body></html>

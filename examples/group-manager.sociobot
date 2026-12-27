@@ -1,0 +1,29 @@
+{
+  "sociobot": 1,
+  "name": "Group Guard",
+  "username": "group_guard_bot",
+  "description": "Keeps your group clean.",
+  "avatar": "🛡️",
+  "group": {
+    "welcome": "Welcome {{user.name}}! 👋 Please read /rules.",
+    "rules": "1. Be kind\n2. No spam\n3. No scams or fake giveaways",
+    "blockLinks": true,
+    "allowedLinks": [],
+    "bannedWords": [
+      "free money",
+      "giveaway scam"
+    ],
+    "antiSpam": {
+      "maxMessages": 6,
+      "perSeconds": 10
+    },
+    "warnLimit": 3,
+    "action": "mute",
+    "muteMinutes": 30
+  },
+  "ai": {
+    "enabled": true,
+    "groupMode": "mention",
+    "persona": "You are the helpful group assistant."
+  }
+}
