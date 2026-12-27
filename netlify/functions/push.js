@@ -1,15 +1,16 @@
 // Socio v17 — sends a phone (Web Push) notification, used for incoming calls.
-// Needs env: SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT (mailto:you@example.com)
+// Needs a privileged Supabase key plus the public Supabase and VAPID settings.
 // Create the VAPID keys once with:  npx web-push generate-vapid-keys
 const json = (statusCode, body) => ({ statusCode, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+const { db, serviceHeaders } = require('./lib/db');
 const env = k => (process.env[k] || '').trim();
 const last = new Map();   // simple anti-spam: one push per caller→target every 8 s
 
 exports.handler = async (event) => {
   if (event.httpMethod !== 'POST') return json(405, { error: 'POST only' });
   let webpush; try { webpush = require('web-push'); } catch (e) { return json(500, { error: 'web-push is not installed. Run: npm install' }); }
-  const url = env('SUPABASE_URL').replace(/\/+$/, ''), anon = env('SUPABASE_ANON_KEY'), svc = env('SUPABASE_SERVICE_ROLE_KEY');
-  if (!url || !anon || !svc || !env('VAPID_PUBLIC_KEY') || !env('VAPID_PRIVATE_KEY')) return json(200, { skipped: 'push is not configured' });
+  const url = env('SUPABASE_URL').replace(/\/+$/, ''), anon = env('SUPABASE_ANON_KEY');
+  if (!db.configured() || !anon || !env('VAPID_PUBLIC_KEY') || !env('VAPID_PRIVATE_KEY')) return json(200, { skipped: 'push is not configured' });
   const token = String((event.headers && (event.headers.authorization || event.headers.Authorization)) || '').replace(/^Bearer\s+/i, '');
   if (!token) return json(401, { error: 'Sign in first' });
   try {
@@ -22,7 +23,7 @@ exports.handler = async (event) => {
     const key = caller.id + '>' + to + ':' + kind; const now = Date.now();
     if (kind === 'call' && last.get(key) && now - last.get(key) < 8000) return json(200, { skipped: 'throttled' });
     last.set(key, now); if (last.size > 500) last.clear();
-    const H = { apikey: svc, Authorization: 'Bearer ' + svc };
+    const H = serviceHeaders();
     // refuse if the target blocked the caller (table/columns may differ, so this is best-effort)
     try { const bl = await fetch(url + '/rest/v1/user_blocks?select=*&blocker_id=eq.' + to + '&blocked_id=eq.' + caller.id + '&limit=1', { headers: H }); if (bl.ok && (await bl.json()).length) return json(200, { skipped: 'blocked' }); } catch (e) { }
     const sr = await fetch(url + '/rest/v1/push_subscriptions?select=id,subscription&user_id=eq.' + to, { headers: H });

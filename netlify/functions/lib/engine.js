@@ -197,10 +197,13 @@ async function handleDM(bot, user, msg) {
       let u; try { u = new URL(a); } catch (e) { say('Send a link like /download https://example.com/file.pdf'); return true; }
       if (u.protocol !== 'https:') { say('Only https links are allowed.'); return true; }
       if (!core.linkAllowed(u.href, d.allowedDomains)) { say('I can only fetch files from: ' + d.allowedDomains.join(', ')); return true; }
+      const downloadHosts = (process.env.BOT_DOWNLOAD_HOSTS || '').toLowerCase().split(',').map(host => host.trim());
+      if (u.username || u.password || u.port || !downloadHosts.includes(u.hostname)) {
+        say('This download host has not been approved by the site owner.'); return true;
+      }
       const ext = extOf(u.href); if (d.allowedTypes.length && !d.allowedTypes.includes(ext)) { say('That file type is not allowed. Allowed: ' + d.allowedTypes.join(', ')); return true; }
       try {
-        const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 8000);
-        const r = await fetch(u.href, { method: 'HEAD', redirect: 'follow', signal: ctl.signal }); clearTimeout(t);
+        const r = await fetch(u.href, { method: 'HEAD', redirect: 'error', signal: AbortSignal.timeout(8000) });
         if (!r.ok) { say('I could not reach that file (' + r.status + ').'); return true; }
         const len = Number(r.headers.get('content-length') || 0); if (len && len > d.maxMB * 1048576) { say('That file is ' + Math.round(len / 1048576) + ' MB — the limit is ' + d.maxMB + ' MB.'); return true; }
         const ct = (r.headers.get('content-type') || '').toLowerCase(); if (/text\/html/.test(ct)) { say('That link is a web page, not a file.'); return true; }

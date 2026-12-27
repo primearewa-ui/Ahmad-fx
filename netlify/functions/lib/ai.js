@@ -1,6 +1,6 @@
 // AI helper used by /api/ai and by Socio bots. Works with ANY of these providers:
 //   gemini · openai (ChatGPT) · anthropic (Claude) · xai (Grok) · groq / openrouter / together (Meta Llama and others)
-//   · deepseek · mistral · custom (any OpenAI-compatible https endpoint)
+//   · deepseek · mistral · custom (operator-approved OpenAI-compatible endpoint)
 // A person's own key arrives per request (Settings → API) and is never stored or logged on the server.
 // The shared server key (optional) lives ONLY in env:  AI_API_KEY=...  AI_MODEL=...
 const serverKey = () => (process.env.AI_API_KEY || process.env.GEMINI_API_KEY || '').trim();
@@ -30,15 +30,16 @@ function detect(k) {
 }
 function safeUrl(u) {
   let x; try { x = new URL(String(u)); } catch (_) { throw new Error('The custom API address is not a valid URL.'); }
-  if (x.protocol !== 'https:') throw new Error('The custom API address must start with https://');
-  const h = x.hostname.toLowerCase();
-  if (h === 'localhost' || /^(127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)/.test(h) || h.endsWith('.local') || h.endsWith('.internal') || h === '[::1]') throw new Error('That API address is not allowed.');
+  const allowed = (process.env.AI_CUSTOM_ENDPOINTS || '').split(',').map(value => value.trim());
+  if (x.protocol !== 'https:' || x.username || x.password || x.hash || !allowed.includes(x.href)) {
+    throw new Error('This custom AI endpoint has not been approved by the site owner.');
+  }
   return x.toString();
 }
 const clean = s => String(s || '').slice(0, 2500);
 const fetchJson = async (url, opts) => {
   const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 25000);
-  try { const r = await fetch(url, Object.assign({ signal: ctl.signal }, opts)); const j = await r.json().catch(() => ({})); return { ok: r.ok, status: r.status, j }; }
+  try { const r = await fetch(url, { ...opts, signal: ctl.signal, redirect: 'error' }); const j = await r.json().catch(() => ({})); return { ok: r.ok, status: r.status, j }; }
   finally { clearTimeout(t); }
 };
 const errText = (j, fallback) => (j && ((j.error && (j.error.message || (typeof j.error === 'string' ? j.error : ''))) || j.message)) || fallback;
@@ -50,6 +51,7 @@ async function generate({ system, messages, maxOutputTokens, temperature, apiKey
   if (!k) throw new Error('No AI key. Add your own key in Settings → API.');
   const prov = own ? ((provider && provider !== 'auto' && PROVIDERS[provider]) ? provider : detect(own)) : 'gemini';
   const P = PROVIDERS[prov];
+  const endpoint = prov === 'custom' ? safeUrl(baseUrl) : P.url;
   const msgs = (messages || []).slice(-16).map(m => ({ role: m.role === 'model' ? 'model' : 'user', text: clean(m.text) })).filter(m => m.text);
   if (!msgs.length) throw new Error('No messages');
   const maxTok = maxOutputTokens || 700, temp = temperature == null ? 0.7 : temperature;
@@ -62,7 +64,8 @@ async function generate({ system, messages, maxOutputTokens, temperature, apiKey
       if (P.kind === 'gemini') {
         const body = { contents: msgs.map(m => ({ role: m.role, parts: [{ text: m.text }] })), generationConfig: { maxOutputTokens: maxTok, temperature: temp } };
         if (system) body.systemInstruction = { parts: [{ text: String(system).slice(0, 14000) }] };
-        const eps = ['https://generativelanguage.googleapis.com/v1beta/models/' + mdl + ':generateContent', 'https://aiplatform.googleapis.com/v1/publishers/google/models/' + mdl + ':generateContent'];
+        const modelPath = encodeURIComponent(mdl);
+        const eps = ['https://generativelanguage.googleapis.com/v1beta/models/' + modelPath + ':generateContent', 'https://aiplatform.googleapis.com/v1/publishers/google/models/' + modelPath + ':generateContent'];
         for (const ep of eps) {
           const { ok, j } = await fetchJson(ep, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': k }, body: JSON.stringify(body) });
           const text = j.candidates && j.candidates[0] && j.candidates[0].content && (j.candidates[0].content.parts || []).map(p => p.text || '').join('').trim();
@@ -76,11 +79,10 @@ async function generate({ system, messages, maxOutputTokens, temperature, apiKey
         const text = ok && (j.content || []).map(c => c.text || '').join('').trim();
         if (text) return text; lastErr = errText(j, lastErr) + ' [' + mdl + ']';
       } else {
-        const url = prov === 'custom' ? safeUrl(baseUrl) : P.url;
         const chat = [];
         if (system) chat.push({ role: 'system', content: String(system).slice(0, 14000) });
         msgs.forEach(m => chat.push({ role: m.role === 'model' ? 'assistant' : 'user', content: m.text }));
-        const { ok, j } = await fetchJson(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + k }, body: JSON.stringify({ model: mdl, messages: chat, max_tokens: maxTok, temperature: temp }) });
+        const { ok, j } = await fetchJson(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + k }, body: JSON.stringify({ model: mdl, messages: chat, max_tokens: maxTok, temperature: temp }) });
         const text = ok && j.choices && j.choices[0] && j.choices[0].message && String(j.choices[0].message.content || '').trim();
         if (text) return text; lastErr = errText(j, lastErr) + ' [' + mdl + ']';
       }

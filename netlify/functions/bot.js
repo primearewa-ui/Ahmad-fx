@@ -1,6 +1,6 @@
 // /api/bot — Socio bot server.
-// Needs (server env): SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY, AI_API_KEY, AI_MODEL
-// Optional: BOT_WEBHOOK_SECRET (for the Supabase Database Webhook = bots that answer even if nobody's app is open), BOT_LIMIT
+// Needs SUPABASE_URL, SUPABASE_ANON_KEY and a privileged Supabase key.
+// Optional: AI_API_KEY, AI_MODEL and BOT_WEBHOOK_SECRET (background replies).
 const crypto = require('crypto');
 const core = require('../../public/assets/sociobot-core.js');
 const { db, authUser, adminCreateUser, adminDeleteUser, enc } = require('./lib/db');
@@ -81,7 +81,7 @@ async function dashboard(user, botId) {
 
 exports.handler = async (event) => {
   if (event.httpMethod !== 'POST') return json(405, { error: 'POST only' });
-  if (!db.configured()) return json(500, { error: 'The bot server is not set up. Add SUPABASE_SERVICE_ROLE_KEY (Supabase → Project Settings → API → service_role) to your server environment / .env, then restart or redeploy.' });
+  if (!db.configured()) return json(500, { error: 'The bot server is not set up. Add SUPABASE_SECRET_KEY or SUPABASE_SERVICE_ROLE_KEY to the server environment, then restart or redeploy.' });
   let body; try { body = JSON.parse(event.body || '{}'); } catch (e) { return json(400, { error: 'Bad JSON' }); }
   const h = event.headers || {};
 

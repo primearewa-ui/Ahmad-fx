@@ -1,6 +1,5 @@
 // Socio dev server — zero dependencies.
-// Serves ./public and exposes ONLY your Supabase URL + anon key (from .env) at /env.js,
-// so the keys never have to be written inside index.html.
+// Serves ./public and exposes browser configuration from .env at /env.js.
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -21,7 +20,7 @@ function readDotEnv() {
 }
 
 const fileEnv = readDotEnv();
-for (const k of ['AI_API_KEY','GEMINI_API_KEY','AI_MODEL','AI_MODEL_FALLBACK','SUPABASE_URL','SUPABASE_ANON_KEY','SUPABASE_SERVICE_ROLE_KEY','BOT_WEBHOOK_SECRET','BOT_LIMIT','VAPID_PUBLIC_KEY','VAPID_PRIVATE_KEY','VAPID_SUBJECT']) if (!process.env[k] && fileEnv[k]) process.env[k] = fileEnv[k];
+for (const k of ['AI_API_KEY','GEMINI_API_KEY','AI_MODEL','AI_MODEL_FALLBACK','AI_CUSTOM_ENDPOINTS','SUPABASE_URL','SUPABASE_ANON_KEY','SUPABASE_SECRET_KEY','SUPABASE_SERVICE_ROLE_KEY','BOT_SECRET_KEY','BOT_WEBHOOK_SECRET','BOT_DOWNLOAD_HOSTS','VAPID_PUBLIC_KEY','VAPID_PRIVATE_KEY','VAPID_SUBJECT']) if (!process.env[k] && fileEnv[k]) process.env[k] = fileEnv[k];
 const aiHandler = require('./netlify/functions/ai.js').handler;
 const botHandler = require('./netlify/functions/bot.js').handler;
 const pushHandler = require('./netlify/functions/push.js').handler;

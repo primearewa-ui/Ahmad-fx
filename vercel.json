@@ -1,0 +1,17 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "npm run build",
+  "outputDirectory": "public",
+  "rewrites": [
+    { "source": "/admin", "destination": "/admin.html" },
+    { "source": "/admin/", "destination": "/admin.html" },
+    {
+      "source": "/((?!api(?:/|$)|assets(?:/|$)|\\.|.*\\.(?:js|css|png|jpe?g|gif|svg|ico|json|map|webp|mp4|webm|woff2?|txt)$).*)",
+      "destination": "/index.html"
+    }
+  ],
+  "headers": [
+    { "source": "/env.js", "headers": [{ "key": "Cache-Control", "value": "no-store" }] }
+  ]
+}

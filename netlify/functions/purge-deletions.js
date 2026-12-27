@@ -1,14 +1,13 @@
-// Runs every hour (see netlify.toml). Permanently deletes accounts whose 24-hour deletion delay is over.
-// Needs: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY (server env only).
-const { db, adminDeleteUser } = require('./lib/db');
+// Scheduled on Netlify; optional on Vercel. Only processes accounts past their deletion delay.
+const { db, adminDeleteUser, serviceHeaders } = require('./lib/db');
 
 async function removeFiles(uid) {
-  const base = (process.env.SUPABASE_URL || '').replace(/\/+$/, ''), srk = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const base = (process.env.SUPABASE_URL || '').replace(/\/+$/, '');
   const paths = [];
   try { (await db.select('posts', 'user_id=eq.' + uid + '&select=media_path')).forEach(p => p.media_path && paths.push(p.media_path)); } catch (_) { }
   try { (await db.select('stories', 'user_id=eq.' + uid + '&select=media_path')).forEach(p => p.media_path && paths.push(p.media_path)); } catch (_) { }
-  if (!paths.length || !base || !srk) return;
-  try { await fetch(base + '/storage/v1/object/media', { method: 'DELETE', headers: { apikey: srk, Authorization: 'Bearer ' + srk, 'Content-Type': 'application/json' }, body: JSON.stringify({ prefixes: paths }) }); } catch (_) { }
+  if (!paths.length || !base) return;
+  try { await fetch(base + '/storage/v1/object/media', { method: 'DELETE', headers: serviceHeaders(), body: JSON.stringify({ prefixes: paths }) }); } catch (_) { }
 }
 
 exports.handler = async () => {

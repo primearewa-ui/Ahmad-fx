@@ -1,7 +1,16 @@
 // Tiny Supabase REST helper (service role). The service-role key stays on the server.
 const base = () => (process.env.SUPABASE_URL || '').replace(/\/+$/, '');
-const srk = () => (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
-const hdr = (extra) => Object.assign({ apikey: srk(), Authorization: 'Bearer ' + srk(), 'Content-Type': 'application/json' }, extra || {});
+const secretKey = () => (process.env.SUPABASE_SECRET_KEY || '').trim();
+const legacyKey = () => (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+const hdr = (extra) => {
+  const secret = secretKey(), legacy = legacyKey();
+  return {
+    apikey: secret || legacy,
+    ...(!secret && legacy ? { Authorization: 'Bearer ' + legacy } : {}),
+    'Content-Type': 'application/json',
+    ...extra,
+  };
+};
 async function rest(path, o) {
   o = o || {};
   const r = await fetch(base() + '/rest/v1/' + path, { method: o.method || 'GET', headers: hdr(o.prefer ? { Prefer: o.prefer } : {}), body: o.body === undefined ? undefined : JSON.stringify(o.body) });
@@ -11,7 +20,7 @@ async function rest(path, o) {
 }
 const enc = encodeURIComponent;
 const db = {
-  configured: () => !!(base() && srk()),
+  configured: () => !!(base() && (secretKey() || legacyKey())),
   select: (table, query) => rest(table + '?' + (query || '')),
   one: async (table, query) => { const d = await rest(table + '?' + (query || '') + '&limit=1'); return Array.isArray(d) ? d[0] || null : null; },
   insert: (table, rows, opts) => rest(table + ((opts && opts.onConflict) ? '?on_conflict=' + opts.onConflict : ''), { method: 'POST', body: rows, prefer: 'return=representation' + (opts && opts.merge ? ',resolution=merge-duplicates' : '') + (opts && opts.ignore ? ',resolution=ignore-duplicates' : '') }),
@@ -32,4 +41,4 @@ async function adminCreateUser(email, password, meta) {
 async function adminDeleteUser(id) {
   const r = await fetch(base() + '/auth/v1/admin/users/' + id, { method: 'DELETE', headers: hdr() }); return r.ok;
 }
-module.exports = { db, authUser, adminCreateUser, adminDeleteUser, enc };
+module.exports = { db, authUser, adminCreateUser, adminDeleteUser, enc, serviceHeaders: hdr };
