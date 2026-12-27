@@ -1,0 +1,19 @@
+{
+  "sociobot": 1,
+  "name": "File Bot",
+  "username": "file_bot",
+  "description": "Get my guides and files.",
+  "avatar": "📁",
+  "greeting": "Hi {{user.name}}! Type /files to see what I have.",
+  "downloads": {
+    "files": [
+      {
+        "id": "guide",
+        "title": "Starter guide",
+        "type": "pdf",
+        "url": "https://example.com/guide.pdf",
+        "description": "A short PDF guide"
+      }
+    ]
+  }
+}

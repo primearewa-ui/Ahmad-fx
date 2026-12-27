@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Socio Admin</title><meta name="robots" content="noindex">
+<style>
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,Segoe UI,Roboto,sans-serif;background:#0b0d14;color:#e8eaf2}
+a{color:#8ab4ff}button,input,select{font:inherit}
+.wrap{max-width:1100px;margin:0 auto;padding:16px}
+.card{background:#141826;border:1px solid #232a3d;border-radius:14px;padding:16px;margin-bottom:14px}
+input,select{background:#0e1220;color:#fff;border:1px solid #2b3350;border-radius:10px;padding:10px 12px;width:100%}
+button{background:#5b6cff;color:#fff;border:0;border-radius:10px;padding:9px 14px;cursor:pointer;font-weight:600}
+button.sec{background:#222a42}button.red{background:#e5484d}button.green{background:#2fa36b}button:disabled{opacity:.5}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.grow{flex:1;min-width:160px}
+#login{max-width:380px;margin:12vh auto}h1{margin:0 0 4px}h2{margin:0 0 10px;font-size:1.05rem}
+.muted{color:#8b93ad;font-size:.85rem}.err{color:#ff7b80;min-height:1.2em}
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}.stat{background:#0e1220;border-radius:12px;padding:12px}.stat b{display:block;font-size:1.4rem}
+.tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}.tabs button{background:#1b2136}.tabs button.on{background:#5b6cff}
+.user{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid #232a3d;flex-wrap:wrap}
+.user img{width:42px;height:42px;border-radius:50%;object-fit:cover;background:#222}
+.user .info{flex:1;min-width:200px}.tag{display:inline-block;background:#3a1d22;color:#ff9aa0;border-radius:8px;padding:1px 8px;font-size:.75rem;margin-left:6px}
+.tag.ok{background:#173625;color:#7be0a8}
+.themes{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}.th{border-radius:10px;padding:10px;font-weight:700;border:1px solid #ffffff22}
+.hide{display:none!important}
+</style></head><body>
+<div id="login" class="card">
+  <h1>Socio Admin</h1><p class="muted">Sign in with the admin email and password.</p>
+  <p><input id="em" type="email" placeholder="Admin email" autocomplete="username"></p>
+  <p><input id="pw" type="password" placeholder="Password" autocomplete="current-password"></p>
+  <p><button id="go" style="width:100%">Sign in</button></p><p class="err" id="lerr"></p>
+</div>
+<div class="wrap hide" id="app">
+  <div class="row" style="justify-content:space-between;margin-bottom:10px"><div><h1>Socio Admin</h1><span class="muted" id="who"></span></div><button class="sec" id="out">Sign out</button></div>
+  <div class="tabs" id="tabs"><button data-t="users" class="on">Users</button><button data-t="stats">Overview</button><button data-t="themes">Themes</button></div>
+  <div id="p-users" class="card">
+    <div class="row"><input class="grow" id="q" placeholder="Search username or email…"><button id="sq">Search</button></div>
+    <p class="muted" id="cnt"></p><div id="ulist"></div>
+    <div class="row"><button class="sec" id="prev">← Prev</button><button class="sec" id="next">Next →</button></div>
+  </div>
+  <div id="p-stats" class="card hide"><h2>Overview</h2><div class="stats" id="stats"></div></div>
+  <div id="p-themes" class="card hide"><h2>All themes</h2><p class="muted">Admins always have every theme unlocked in the app. Use the button on a user to give them a theme.</p><div class="themes" id="tl"></div></div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/env.js"></script><script src="/assets/themes17.js"></script>
+<script>
+const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const E=window.__ENV||{};if(!E.SUPABASE_URL){document.body.innerHTML='<p style="padding:20px">Supabase is not configured.</p>'}
+const sb=supabase.createClient(E.SUPABASE_URL,E.SUPABASE_ANON_KEY,{auth:{persistSession:true,storageKey:'socio-admin-auth'}});
+let page=0;const PER=40;
+async function isAdmin(){const r=await sb.rpc('is_admin');return !r.error&&!!r.data}
+async function enter(user){
+  if(!(await isAdmin())){await sb.auth.signOut();$('lerr').textContent='This account is not an admin.';return}
+  $('login').classList.add('hide');$('app').classList.remove('hide');$('who').textContent=user.email;load();
+}
+$('go').onclick=async()=>{$('lerr').textContent='';$('go').disabled=true;
+  const {data,error}=await sb.auth.signInWithPassword({email:$('em').value.trim(),password:$('pw').value});
+  $('go').disabled=false;if(error){$('lerr').textContent=error.message;return}await enter(data.user)};
+$('pw').onkeydown=e=>{if(e.key==='Enter')$('go').click()};
+$('out').onclick=async()=>{await sb.auth.signOut();location.reload()};
+sb.auth.getSession().then(({data})=>{if(data.session)enter(data.session.user)});
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x===b));
+  ['users','stats','themes'].forEach(t=>$('p-'+t).classList.toggle('hide',t!==b.dataset.t));if(b.dataset.t==='stats')stats();if(b.dataset.t==='themes')themes()};
+async function load(){
+  $('ulist').innerHTML='<p class="muted">Loading…</p>';
+  const {data,error}=await sb.rpc('v17_admin_users',{q:$('q').value.trim(),lim:PER,off:page*PER});
+  if(error){$('ulist').innerHTML='<p class="err">'+esc(error.message)+(/function|schema cache/i.test(error.message)?'<br>Run supabase-v17.sql in the Supabase SQL Editor first.':'')+'</p>';return}
+  $('cnt').textContent='Showing '+data.length+' users (page '+(page+1)+')';
+  $('ulist').innerHTML=data.map(u=>{const banned=Object.entries(u).some(([k,v])=>/ban|suspend/i.test(k)&&v&&v!==false&&!(/until|at$/i.test(k)&&new Date(v)<new Date()));
+    return '<div class="user"><img src="'+esc(u.avatar_url||'')+'" alt=""><div class="info"><b>@'+esc(u.username)+'</b>'+(banned?'<span class="tag">banned</span>':'<span class="tag ok">active</span>')+'<br><span class="muted">'+esc(u.email)+' · joined '+esc((u.auth_created||'').slice(0,10))+' · last login '+esc((u.last_sign_in||'—').slice(0,10))+'</span></div>'+
+    '<button class="red" data-ban="'+u.id+'" data-n="'+esc(u.username)+'">Ban</button><button class="green" data-unban="'+u.id+'">Unban</button><button class="sec" data-gift="'+u.id+'">Give theme</button></div>'}).join('')||'<p class="muted">No users found.</p>';
+}
+$('sq').onclick=()=>{page=0;load()};$('q').onkeydown=e=>{if(e.key==='Enter')$('sq').click()};
+$('prev').onclick=()=>{if(page>0){page--;load()}};$('next').onclick=()=>{page++;load()};
+$('ulist').onclick=async e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.ban){const why=prompt('Ban @'+b.dataset.n+'\nReason (the user will see it):','Breaking the rules');if(why===null)return;
+    const d=prompt('How many days? (36500 = permanent)','30');if(d===null)return;
+    const {error}=await sb.rpc('admin_ban_user',{uid:b.dataset.ban,why,days:Number(d)||30});alert(error?error.message:'User banned');load()}
+  if(b.dataset.unban){if(!confirm('Unban this user?'))return;const {error}=await sb.rpc('v17_admin_unban',{uid:b.dataset.unban});alert(error?error.message:'User unbanned');load()}
+  if(b.dataset.gift){const T=window.SOCIO_THEMES;const all=T.normal.concat(T.legendary);const s=prompt('Theme name to give (e.g. '+all[0].name+'):');if(!s)return;
+    const t=all.find(x=>x.name.toLowerCase()===s.trim().toLowerCase()||x.slug===s.trim().toLowerCase());if(!t){alert('No such generated theme. Names are listed in the Themes tab.');return}
+    const {error}=await sb.rpc('v17_admin_grant_theme',{uid:b.dataset.gift,s:t.slug});alert(error?error.message:'Theme given')}
+};
+async function stats(){const {data,error}=await sb.rpc('v17_admin_stats');if(error){$('stats').innerHTML='<p class="err">'+esc(error.message)+'</p>';return}
+  $('stats').innerHTML=Object.entries(data).map(([k,v])=>'<div class="stat"><b>'+v+'</b><span class="muted">'+esc(k.replace(/_/g,' '))+'</span></div>').join('')}
+function themes(){const T=window.SOCIO_THEMES;$('tl').innerHTML=T.normal.concat(T.legendary).map(t=>'<div class="th" style="background:linear-gradient(135deg,'+t.pa+','+t.pb+');color:#fff;text-shadow:0 1px 4px #0008">'+(t.leg?'✦ ':'')+esc(t.name)+'</div>').join('')}
+</script></body></html>

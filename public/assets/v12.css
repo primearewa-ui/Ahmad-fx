@@ -1,0 +1,114 @@
+/* =====================================================================
+   Socio v12 — profile skins/themes, badges, invite banner, live effects
+   ===================================================================== */
+
+/* ---------- badges / rank / chips ---------- */
+.pf-badge{display:inline-flex;align-items:center;margin-left:6px;font-size:.95em;vertical-align:middle;filter:drop-shadow(0 0 4px currentColor)}
+.pf-rank{display:inline-flex;gap:6px;align-items:center;font-size:.78rem;font-weight:700;padding:3px 10px;border-radius:999px;background:rgba(127,127,127,.16)}
+.pf-pron{font-weight:500;font-size:.8rem;opacity:.7;margin-left:8px}
+.pf-links{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.pf-links a{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;background:rgba(127,127,127,.16);color:inherit;font-size:.82rem;text-decoration:none;border:1px solid transparent}
+.pf-links a:hover{border-color:var(--pf-accent,var(--primary,#8b5cf6))}
+.pf-extra{margin:14px 0}
+.pf-extra h4{margin:16px 0 8px;font-size:.95rem}
+.pf-ach{display:flex;gap:10px;flex-wrap:wrap}
+.pf-ach .a{width:78px;text-align:center;font-size:.68rem;line-height:1.2}
+.pf-ach .a i{display:grid;place-items:center;width:46px;height:46px;margin:0 auto 4px;border-radius:50%;background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff;font-size:1.1rem}
+.pf-ach .a.lock{opacity:.35;filter:grayscale(1)}
+.pf-feat{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
+.pf-feat .t{position:relative;aspect-ratio:1;border-radius:12px;overflow:hidden;cursor:pointer;background:#111}
+.pf-feat .t img,.pf-feat .t video{width:100%;height:100%;object-fit:cover}
+.pf-feat .t span{position:absolute;left:6px;top:6px;font-size:.65rem;background:rgba(0,0,0,.6);color:#fff;padding:2px 7px;border-radius:999px}
+.pf-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.pf-stats div{background:rgba(127,127,127,.14);border-radius:12px;padding:10px;text-align:center}
+.pf-stats strong{display:block;font-size:1.2rem}
+.pf-stats small{opacity:.7}
+.pf-bars{display:flex;align-items:flex-end;gap:3px;height:54px;margin:10px 0}
+.pf-bars i{flex:1;background:var(--pf-accent,var(--primary,#8b5cf6));border-radius:3px 3px 0 0;min-height:2px;opacity:.85}
+.pf-replays video{width:100%;max-height:220px;border-radius:12px;background:#000;margin-bottom:8px}
+
+/* ---------- profile skins ---------- */
+.pf-skin{--pf-accent:var(--primary,#8b5cf6);position:relative;transition:background .3s,border-color .3s}
+.pf-skin.pf-hasbg{background-size:cover!important;background-position:center!important}
+.pf-skin.pf-hasbg>*{position:relative}
+.pf-skin.pf-hasbg::before{content:"";position:absolute;inset:0;background:rgba(5,5,10,.55);border-radius:inherit;pointer-events:none}
+.pf-skin .btn{background:var(--pf-accent)}
+.pf-skin .btn.btn-secondary{background:rgba(127,127,127,.2)}
+.pf-skin .profile-cover{background-size:cover;background-position:center;min-height:120px}
+
+/* Luxury Gold */
+.pft-gold{--pf-accent:#d4af37;background:#050505!important;color:#f6e7b0;border:1px solid #d4af37!important;box-shadow:0 0 0 1px #6b5413 inset,0 8px 40px rgba(212,175,55,.18)}
+.pft-gold .btn{background:linear-gradient(135deg,#f6e27a,#b8860b)!important;color:#241a00!important;border:0}
+.pft-gold .avatar{border:3px solid #d4af37!important;box-shadow:0 0 0 4px #000,0 0 0 6px #d4af37,0 0 22px rgba(212,175,55,.6)}
+.pft-gold h2,.pft-gold h3{color:#f6d56a}
+.pft-gold .pf-badge{color:#f6d56a!important}
+/* Neon Galaxy */
+.pft-neon{--pf-accent:#a855f7;background:radial-gradient(circle at 20% 0%,#3b0764,transparent 55%),radial-gradient(circle at 90% 30%,#1e3a8a,transparent 55%),#07041a!important;color:#e9e1ff;border:1px solid #7c3aed!important;box-shadow:0 0 30px rgba(124,58,237,.45)}
+.pft-neon::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;background-image:radial-gradient(2px 2px at 20px 30px,#fff,transparent),radial-gradient(1.5px 1.5px at 90px 80px,#c4b5fd,transparent),radial-gradient(2px 2px at 160px 40px,#93c5fd,transparent),radial-gradient(1px 1px at 230px 120px,#fff,transparent);background-size:260px 160px;animation:pfStars 6s linear infinite;opacity:.7}
+.pft-neon .btn{background:linear-gradient(135deg,#7c3aed,#2563eb)!important;box-shadow:0 0 14px #7c3aed}
+.pft-neon .avatar{box-shadow:0 0 0 3px #a855f7,0 0 24px #60a5fa}
+@keyframes pfStars{from{background-position:0 0}to{background-position:-260px 160px}}
+/* Soft Aesthetic */
+.pft-soft{--pf-accent:#f472b6;background:linear-gradient(160deg,#fff1f7,#f3e8ff 55%,#ffffff)!important;color:#5b3b66;border:1px solid #f5d0fe!important;border-radius:28px!important}
+.pft-soft .btn{background:linear-gradient(135deg,#f9a8d4,#c4b5fd)!important;color:#4a1d5b!important;border-radius:999px}
+.pft-soft .avatar{border:4px solid #fff;box-shadow:0 6px 20px rgba(244,114,182,.35)}
+.pft-soft .muted-line,.pft-soft small{color:#8b6b98!important}
+/* Glass Crystal */
+.pft-glass{--pf-accent:#cbd5e1;background:linear-gradient(135deg,rgba(255,255,255,.18),rgba(255,255,255,.04))!important;backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);border:1px solid rgba(255,255,255,.35)!important;color:#f8fafc;box-shadow:0 8px 40px rgba(0,0,0,.35)}
+.pft-glass .btn{background:rgba(255,255,255,.25)!important;color:#fff!important;border:1px solid rgba(255,255,255,.5)}
+/* Rainbow Energy */
+.pft-rainbow{--pf-accent:#ec4899;border:3px solid transparent!important;background:linear-gradient(var(--bg-card,#0f0f1a),var(--bg-card,#0f0f1a)) padding-box,linear-gradient(120deg,#ef4444,#f59e0b,#22c55e,#06b6d4,#8b5cf6,#ec4899,#ef4444) border-box!important;background-size:100% 100%,300% 300%!important;animation:pfRainbow 6s linear infinite}
+.pft-rainbow .btn{background:linear-gradient(90deg,#ef4444,#f59e0b,#22c55e,#06b6d4,#8b5cf6)!important;color:#fff!important}
+@keyframes pfRainbow{0%{background-position:0 0,0% 50%}100%{background-position:0 0,300% 50%}}
+.pf-noanim,.pf-noanim::after{animation:none!important}
+/* custom shapes */
+.pfr-sharp{border-radius:4px!important}.pfr-sharp .btn,.pfr-sharp img{border-radius:4px!important}
+.pfr-pill .btn{border-radius:999px!important}
+.pfb-glow{box-shadow:0 0 28px var(--pf-accent)!important;border:1px solid var(--pf-accent)!important}
+.pfb-thin{border:1px solid var(--pf-accent)!important}
+
+/* ---------- customise sheet ---------- */
+.cz-themes{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin:8px 0}
+.cz-themes button{padding:12px 8px;border-radius:12px;border:2px solid transparent;background:rgba(127,127,127,.15);color:inherit;cursor:pointer;font-weight:600;font-size:.82rem}
+.cz-themes button.on{border-color:var(--primary,#8b5cf6)}
+.cz-sw{display:block;height:34px;border-radius:8px;margin-bottom:6px}
+.pf-prev{border-radius:16px;overflow:hidden;padding-bottom:12px;margin:10px 0;border:1px solid rgba(127,127,127,.3)}
+.pf-prev .profile-cover{height:70px;background:linear-gradient(135deg,#6d28d9,#db2777)}
+.pf-prev-body{display:flex;gap:12px;align-items:center;padding:0 14px;margin-top:-22px;position:relative}
+.pf-prev-body img{width:56px;height:56px;border-radius:50%;object-fit:cover;border:3px solid #111}
+.cz-row{display:flex;gap:8px;align-items:center;margin:6px 0;flex-wrap:wrap}
+.cz-row>*{flex:1;min-width:120px}
+.cz-sec{margin:18px 0 6px;font-weight:700}
+
+/* ---------- group invite banner ---------- */
+.join-banner{position:fixed;left:50%;transform:translateX(-50%);bottom:max(14px,env(safe-area-inset-bottom));z-index:99990;width:min(560px,calc(100vw - 20px));display:flex;gap:12px;align-items:center;padding:12px 14px;border-radius:18px;background:var(--bg-card,#14141f);color:var(--text,#fff);border:1px solid var(--primary,#8b5cf6);box-shadow:0 14px 50px rgba(0,0,0,.55);animation:jbUp .35s ease}
+.join-banner img,.join-banner .jb-ph{width:46px;height:46px;border-radius:50%;object-fit:cover;flex:none;display:grid;place-items:center;background:rgba(139,92,246,.25)}
+.join-banner .jb-t{flex:1;min-width:0}
+.join-banner strong,.join-banner small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.join-banner small{opacity:.7}
+.join-banner .jb-b{display:flex;gap:6px;flex:none}
+@keyframes jbUp{from{transform:translate(-50%,40px);opacity:0}to{transform:translate(-50%,0);opacity:1}}
+.gi-link{display:flex;gap:8px;margin:10px 0}.gi-link input{flex:1}
+.bubble12{max-width:80%;padding:8px 12px;border-radius:14px;margin:6px 0;background:rgba(127,127,127,.18);font-size:.88rem;white-space:pre-wrap;word-break:break-word}
+.bubble12.bot{margin-left:auto;background:rgba(139,92,246,.3)}
+.vf-card{display:flex;gap:12px;align-items:center;padding:12px;border-radius:14px;background:rgba(127,127,127,.12);margin:8px 0}
+.vf-card>i{font-size:1.5rem}
+.vf-card>div{flex:1;min-width:0}.vf-card small{display:block;opacity:.7}
+.vf-chip{font-size:.7rem;padding:2px 9px;border-radius:999px;font-weight:700}
+.vf-chip.pending,.vf-chip.appealed{background:#f59e0b33;color:#f59e0b}.vf-chip.approved{background:#22c55e33;color:#22c55e}.vf-chip.rejected{background:#ef444433;color:#ef4444}
+
+/* ---------- LIVE: effects tray, gifts, reactions ---------- */
+.lx-tray{position:absolute;left:0;right:0;bottom:0;z-index:60;max-height:58%;overflow:auto;background:rgba(10,10,18,.94);backdrop-filter:blur(12px);color:#fff;padding:14px;border-radius:20px 20px 0 0}
+.lx-tray h4{margin:10px 0 6px;font-size:.85rem;opacity:.8}
+.lx-chips{display:flex;gap:8px;flex-wrap:wrap}
+.lx-chips button{padding:7px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;font-size:.8rem;cursor:pointer}
+.lx-chips button.on{background:linear-gradient(135deg,#8b5cf6,#ec4899);border-color:transparent}
+.lx-tray input[type=range]{width:100%}
+.lx-rx{position:absolute;right:10px;bottom:76px;z-index:30;display:flex;flex-direction:column;gap:6px}
+.lx-rx button{width:42px;height:42px;border-radius:50%;border:0;background:rgba(0,0,0,.45);font-size:1.25rem;cursor:pointer}
+.lx-gift{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);font-size:4.5rem;z-index:40;pointer-events:none;animation:lxGift 2.4s ease forwards;text-align:center;text-shadow:0 4px 30px rgba(0,0,0,.6)}
+.lx-gift small{display:block;font-size:.9rem;margin-top:4px;color:#fff}
+@keyframes lxGift{0%{transform:translate(-50%,-30%) scale(.3);opacity:0}20%{transform:translate(-50%,-50%) scale(1.15);opacity:1}80%{opacity:1}100%{transform:translate(-50%,-90%) scale(1);opacity:0}}
+.lv-msgs strong{cursor:pointer}
+.lx-rec{display:inline-block;width:9px;height:9px;border-radius:50%;background:#ef4444;margin-right:4px;animation:lxBlink 1s infinite}
+@keyframes lxBlink{50%{opacity:.2}}

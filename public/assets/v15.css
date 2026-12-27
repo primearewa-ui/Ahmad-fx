@@ -1,0 +1,111 @@
+/* =====================================================================
+   Socio v15 — iOS-style glass, messaging UI (ticks, typing, banner), responsive polish
+   ===================================================================== */
+
+/* ---------- 1. iOS "liquid glass" — default level ---------- */
+body:not(.solid):not([data-theme="mono"]):not([data-theme="paper"]) .card,
+body:not(.solid):not([data-theme="mono"]):not([data-theme="paper"]) .sidebar,
+body:not(.solid):not([data-theme="mono"]):not([data-theme="paper"]) .dm-inbox,
+body:not(.solid):not([data-theme="mono"]):not([data-theme="paper"]) .dm-window,
+body:not(.solid):not([data-theme="mono"]):not([data-theme="paper"]) .search-wrap,
+body:not(.solid):not([data-theme="mono"]):not([data-theme="paper"]) .icon-btn,
+body:not(.solid):not([data-theme="mono"]):not([data-theme="paper"]) .theme-choice {
+  background: linear-gradient(155deg, color-mix(in srgb, #fff 16%, transparent), color-mix(in srgb, #fff 4%, transparent)),
+              color-mix(in srgb, var(--card-bg) calc(var(--ui-op, 100%) * .62), transparent) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(1.9) brightness(1.06); backdrop-filter: blur(28px) saturate(1.9) brightness(1.06);
+  border: 1px solid rgba(255, 255, 255, .20) !important;
+  box-shadow: 0 10px 34px rgba(0, 0, 0, .28), inset 0 1px 0 rgba(255, 255, 255, .34), inset 0 -1px 0 rgba(255, 255, 255, .06) !important;
+}
+body:not(.solid):not([data-theme="mono"]):not([data-theme="paper"]) .modal-body,
+body:not(.solid):not([data-theme="mono"]):not([data-theme="paper"]) .sx-sheet {
+  background: linear-gradient(160deg, color-mix(in srgb, #fff 14%, transparent), color-mix(in srgb, #fff 3%, transparent)), color-mix(in srgb, var(--bg) 52%, transparent) !important;
+  -webkit-backdrop-filter: blur(36px) saturate(2) brightness(1.05); backdrop-filter: blur(36px) saturate(2) brightness(1.05);
+  border: 1px solid rgba(255, 255, 255, .24); box-shadow: 0 24px 70px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .38);
+}
+body:not(.solid) .msg-bubble:not(.sent) { background: color-mix(in srgb, #fff 14%, transparent); -webkit-backdrop-filter: blur(14px) saturate(1.5); backdrop-filter: blur(14px) saturate(1.5); border: 1px solid rgba(255, 255, 255, .14); }
+body:not(.solid) .v14-gs-pop, body:not(.solid) .v14-stk-tray { -webkit-backdrop-filter: blur(34px) saturate(2); backdrop-filter: blur(34px) saturate(2); }
+
+/* ---------- 2. HIGH TRANSPARENCY (Settings → bottom switch) ---------- */
+body.v15-hi:not(.solid):not([data-theme="mono"]):not([data-theme="paper"]) .card,
+body.v15-hi:not(.solid):not([data-theme="mono"]):not([data-theme="paper"]) .sidebar,
+body.v15-hi:not(.solid):not([data-theme="mono"]):not([data-theme="paper"]) .dm-inbox,
+body.v15-hi:not(.solid):not([data-theme="mono"]):not([data-theme="paper"]) .dm-window,
+body.v15-hi:not(.solid):not([data-theme="mono"]):not([data-theme="paper"]) .search-wrap,
+body.v15-hi:not(.solid):not([data-theme="mono"]):not([data-theme="paper"]) .icon-btn,
+body.v15-hi:not(.solid):not([data-theme="mono"]):not([data-theme="paper"]) .theme-choice {
+  background: linear-gradient(155deg, color-mix(in srgb, #fff 12%, transparent), color-mix(in srgb, #fff 2%, transparent)),
+              color-mix(in srgb, var(--card-bg) calc(var(--ui-op, 100%) * .22), transparent) !important;
+  -webkit-backdrop-filter: blur(44px) saturate(2.2) brightness(1.1); backdrop-filter: blur(44px) saturate(2.2) brightness(1.1);
+  border-color: rgba(255, 255, 255, .28) !important;
+}
+body.v15-hi:not(.solid) .modal-body, body.v15-hi:not(.solid) .sx-sheet { background: color-mix(in srgb, var(--bg) 30%, transparent) !important; -webkit-backdrop-filter: blur(50px) saturate(2.3); backdrop-filter: blur(50px) saturate(2.3); }
+body.v15-hi:not(.solid) .msg-bubble:not(.sent) { background: color-mix(in srgb, #fff 9%, transparent); }
+/* keep text readable on very clear panels */
+body.v15-hi:not(.solid) .card, body.v15-hi:not(.solid) .sidebar, body.v15-hi:not(.solid) .dm-inbox, body.v15-hi:not(.solid) .dm-window { text-shadow: 0 1px 8px rgba(0, 0, 0, .35); }
+.v15-switch-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+
+/* ---------- 3. receipts, edited label, day separators ---------- */
+.v15-tick { display: inline-flex; align-items: center; margin-left: 6px; font-size: .68rem; opacity: .75; vertical-align: baseline; }
+.v15-tick.del { opacity: .9; }
+.v15-tick.read { color: #38bdf8; opacity: 1; filter: drop-shadow(0 0 4px rgba(56, 189, 248, .6)); }
+.v15-tick.wait { opacity: .55; }
+.v15-edited { margin-left: 6px; font-size: .66rem; font-style: italic; opacity: .6; }
+.v15-day { align-self: center; text-align: center; margin: 12px auto 6px; padding: 4px 14px; border-radius: 999px; font-size: .72rem; font-weight: 700; letter-spacing: .3px; color: var(--text-muted);
+  background: color-mix(in srgb, #fff 9%, transparent); border: 1px solid rgba(255, 255, 255, .12); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); width: max-content; max-width: 90%; }
+.v15-older { align-self: center; margin: 6px auto 10px; padding: 7px 16px; border-radius: 999px; cursor: pointer; font: inherit; font-size: .82rem; font-weight: 700; color: var(--text);
+  background: color-mix(in srgb, #fff 10%, transparent); border: 1px solid rgba(255, 255, 255, .2); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.v15-older:disabled { opacity: .6; }
+
+/* ---------- 4. typing + last seen ---------- */
+.typing-ind.v15-typing { font-style: italic; color: var(--secondary, var(--primary)); font-size: .8rem; }
+.v15-dots { display: inline-flex; gap: 3px; margin-left: 4px; vertical-align: middle; }
+.v15-dots i { width: 4px; height: 4px; border-radius: 50%; background: currentColor; display: block; animation: v15-dot 1.2s infinite ease-in-out; }
+.v15-dots i:nth-child(2) { animation-delay: .18s; } .v15-dots i:nth-child(3) { animation-delay: .36s; }
+@keyframes v15-dot { 0%, 60%, 100% { transform: translateY(0); opacity: .35; } 30% { transform: translateY(-4px); opacity: 1; } }
+.v15-seen { display: block; font-size: .72rem; color: var(--text-muted); line-height: 1.2; }
+.v15-seen.on { color: #4ade80; font-weight: 700; }
+
+/* ---------- 5. connection banner ---------- */
+#v15-conn { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 10px); transform: translate(-50%, -140%); z-index: 100050; padding: 9px 16px; border-radius: 999px; font-size: .82rem; font-weight: 700; display: flex; gap: 8px; align-items: center;
+  max-width: calc(100vw - 24px); color: #fff; background: rgba(20, 24, 44, .72); border: 1px solid rgba(255, 255, 255, .22); -webkit-backdrop-filter: blur(24px) saturate(1.8); backdrop-filter: blur(24px) saturate(1.8);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, .4); transition: transform .35s cubic-bezier(.2, .9, .3, 1); pointer-events: none; }
+#v15-conn.show { transform: translate(-50%, 0); }
+#v15-conn.off { background: rgba(127, 29, 29, .75); } #v15-conn.wait i { animation: v15-spin 1s linear infinite; } #v15-conn.good { background: rgba(20, 83, 45, .75); }
+@keyframes v15-spin { to { transform: rotate(360deg); } }
+
+/* ---------- 6. archive ---------- */
+.v15-arch-chip { margin-left: auto; border: 0; cursor: pointer; font: inherit; font-size: .75rem; font-weight: 700; padding: 5px 11px; border-radius: 999px; color: var(--text); background: color-mix(in srgb, #fff 12%, transparent); border: 1px solid rgba(255, 255, 255, .18); }
+.v15-arch { margin-left: 6px; }
+
+/* ---------- 7. responsive: phones, tablets, desktops, orientation, keyboard, safe areas ---------- */
+html { -webkit-text-size-adjust: 100%; }
+body { overflow-x: hidden; }
+img, video, canvas, svg { max-width: 100%; }
+.main-content { min-width: 0; }
+.card, .post-card { min-width: 0; overflow-wrap: anywhere; }
+button, .btn, .nav-item, .icon-btn, input[type="checkbox"], input[type="range"] { touch-action: manipulation; }
+@media (pointer: coarse) { .btn, .icon-btn, .nav-item, .dm-item, .v14-bn, .theme-choice { min-height: 44px; } input, select, textarea { font-size: 16px; } }   /* 16px stops iOS from zooming into inputs */
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 8px; }
+
+/* use the real visible height (dynamic viewport / keyboard) for the messenger */
+#view-messages .dm-layout { height: calc(var(--v15-vh, 100dvh) - 150px); max-height: calc(var(--v15-vh, 100dvh) - 150px); min-height: 360px; }
+body.fs-view #view-messages .dm-layout { height: var(--v15-vh, 100dvh); max-height: var(--v15-vh, 100dvh); }
+.dm-input-bar { padding-bottom: max(8px, env(safe-area-inset-bottom, 0px)); }
+.sidebar { padding-left: max(0px, env(safe-area-inset-left, 0px)); }
+body.v15-kb .sidebar { display: none !important; }                      /* the bottom bar must not float over the keyboard */
+body.v15-kb .main-content { padding-bottom: 8px; }
+
+/* tablets (portrait iPad / Android tablet): slim sidebar + comfortable 2-pane messenger */
+@media (min-width: 761px) and (max-width: 1100px) {
+  .dm-inbox { width: 270px; min-width: 230px; }
+  .main-content { padding-left: 14px; padding-right: 14px; }
+  .grid-two-social { grid-template-columns: 1fr; }
+}
+/* big desktops: keep reading width pleasant */
+@media (min-width: 1500px) { .dm-inbox { width: 380px; } }
+/* landscape phones */
+@media (max-height: 460px) and (orientation: landscape) { #view-messages .dm-layout { min-height: 0; height: var(--v15-vh, 100dvh); max-height: var(--v15-vh, 100dvh); } .dm-window-header { padding: 8px 12px; } .sidebar { display: none; } .main-content { margin-left: 0 !important; padding-bottom: 10px; } }
+/* very small phones */
+@media (max-width: 360px) { .v14-wcard { padding: 24px 16px; border-radius: 22px; } #welcome-screen .welcome-logo { font-size: 2.4rem; } .theme-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* tables / code / long text never push the page sideways */
+pre, table { max-width: 100%; overflow-x: auto; display: block; }

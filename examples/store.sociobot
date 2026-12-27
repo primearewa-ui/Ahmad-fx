@@ -1,0 +1,52 @@
+{
+  "sociobot": 1,
+  "name": "Mini Shop",
+  "username": "mini_shop_bot",
+  "description": "Order from my shop in chat.",
+  "avatar": "🛍️",
+  "greeting": "Welcome to {{bot.name}}, {{user.name}}! Type /products to browse.",
+  "ai": {
+    "enabled": true,
+    "persona": "You are a helpful shop assistant. Be short and friendly. Help customers choose products and use /add and /checkout.",
+    "maxChars": 400
+  },
+  "store": {
+    "currency": "NGN",
+    "deliveryFee": 1500,
+    "freeDeliveryOver": 20000,
+    "requireContact": true,
+    "paymentInstructions": "Pay to: Bank XYZ · 0123456789 · Your Name. Send the receipt to this chat.",
+    "discountCodes": [
+      {
+        "code": "WELCOME10",
+        "percent": 10
+      }
+    ],
+    "products": [
+      {
+        "id": "tee",
+        "name": "Classic T-shirt",
+        "price": 6500,
+        "stock": 20,
+        "description": "Soft cotton, sizes S–XL.",
+        "category": "Clothing"
+      },
+      {
+        "id": "cap",
+        "name": "Socio Cap",
+        "price": 4000,
+        "stock": 15,
+        "category": "Clothing"
+      }
+    ]
+  },
+  "keywords": [
+    {
+      "match": [
+        "delivery",
+        "shipping"
+      ],
+      "reply": "We deliver in 2–3 days. Delivery costs NGN 1,500 (free over NGN 20,000)."
+    }
+  ]
+}

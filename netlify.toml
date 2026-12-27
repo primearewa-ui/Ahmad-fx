@@ -1,0 +1,37 @@
+[build]
+  command = "npm run build"
+  publish = "public"
+
+[functions]
+  directory = "netlify/functions"
+  included_files = ["public/assets/sociobot-core.js"]
+
+[[redirects]]
+  from = "/api/bot"
+  to = "/.netlify/functions/bot"
+  status = 200
+
+[[redirects]]
+  from = "/api/push"
+  to = "/.netlify/functions/push"
+  status = 200
+
+[[redirects]]
+  from = "/api/ai"
+  to = "/.netlify/functions/ai"
+  status = 200
+
+[[redirects]]
+  from = "/admin"
+  to = "/admin.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+# permanently deletes accounts whose 24-hour deletion delay has ended
+[functions."purge-deletions"]
+  schedule = "@hourly"

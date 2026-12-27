@@ -1,0 +1,103 @@
+{
+  "sociobot": 1,
+  "name": "Mansur Store",
+  "username": "mansur_store_bot",
+  "description": "Shop, ask questions and get files — all in chat.",
+  "avatar": "🏪",
+  "greeting": "Assalamu alaikum {{user.name}}! 👋 Welcome to {{bot.name}}. Type /help.",
+  "fallback": "I didn't get that. Type /help or just ask your question.",
+  "admins": [
+    "mansur"
+  ],
+  "commands": [
+    {
+      "command": "/hours",
+      "description": "Opening hours",
+      "reply": "We are open Mon–Sat, 9am–6pm."
+    },
+    {
+      "command": "/secret",
+      "adminOnly": true,
+      "reply": "Only admins see this."
+    }
+  ],
+  "keywords": [
+    {
+      "match": [
+        "price list",
+        "how much"
+      ],
+      "reply": "Type /products to see all prices."
+    }
+  ],
+  "ai": {
+    "enabled": true,
+    "mode": "fallback",
+    "persona": "You are the friendly assistant of Mansur Store in Lagos. Be short and helpful.",
+    "knowledge": "Open Mon–Sat 9am–6pm. Delivery in Lagos takes 1–2 days. We accept bank transfer.",
+    "groupMode": "mention",
+    "maxChars": 450,
+    "perUserPerMinute": 8
+  },
+  "store": {
+    "currency": "NGN",
+    "deliveryFee": 1000,
+    "freeDeliveryOver": 15000,
+    "requireContact": true,
+    "paymentInstructions": "Transfer to Bank XYZ 0123456789 (Mansur Store) and send the receipt here.",
+    "thankYou": "Thank you! We will confirm your order soon. 🎉",
+    "discountCodes": [
+      {
+        "code": "WELCOME10",
+        "percent": 10,
+        "maxUses": 100
+      }
+    ],
+    "products": [
+      {
+        "id": "shoe1",
+        "name": "Leather Shoes",
+        "price": 18000,
+        "stock": 8,
+        "category": "Shoes",
+        "description": "Handmade leather."
+      },
+      {
+        "id": "bag1",
+        "name": "Backpack",
+        "price": 9500,
+        "stock": 12,
+        "category": "Bags"
+      }
+    ]
+  },
+  "downloads": {
+    "files": [
+      {
+        "id": "catalog",
+        "title": "Product catalogue",
+        "type": "pdf",
+        "url": "https://example.com/catalog.pdf"
+      }
+    ],
+    "allowUrlDownload": false
+  },
+  "group": {
+    "welcome": "Welcome {{user.name}}!",
+    "rules": "Be kind. No spam.",
+    "blockLinks": true,
+    "allowedLinks": [
+      "example.com"
+    ],
+    "bannedWords": [
+      "scam"
+    ],
+    "warnLimit": 3,
+    "action": "mute",
+    "muteMinutes": 30
+  },
+  "app": {
+    "slug": "tip-counter",
+    "title": "🧩 Open the demo app"
+  }
+}
