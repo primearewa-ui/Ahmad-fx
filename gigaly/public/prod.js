@@ -12,7 +12,8 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
     return j;
   };
   const load = async () => {
-    try { const j = await api("state"); S.user = j.user; S.orders = j.orders; S.users = j.users; S.funds = j.funds; S.sched = j.sched || []; S.rm = j.rm !== false;
+    const requestToken = token;
+    try { const j = await api("state"); if (requestToken !== token) return; S.user = j.user; S.orders = j.orders; S.users = j.users; S.funds = j.funds; S.sched = j.sched || []; S.opay = j.opay || null; S.rm = j.rm !== false;
       S.plans = Object.assign({}, S.plans, j.plans); S.notices = j.notices; S.cfg = Object.assign({}, S.cfg, j.cfg); } catch (e) {}
     render();
   };
@@ -72,6 +73,29 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
       `<div class="note"><b>${esc(s.label)}</b><br><small>Every ${s.days} days · next ${esc(s.next)}${s.last ? " · last: " + esc(s.last) : ""}</small><div class="row" style="margin:6px 0 0"><button class="pill glass" data-act="scdel" data-v="${s.id}">Stop</button></div></div>`).join("") : "<p class='sub'>No auto-buys yet.</p>"}`; };
 
   const H = {
+    async opaySubmit(v, button) {
+      const form = button.closest("[data-opay-form]");
+      try {
+        await api("opay", { action: "submit", amount: form.querySelector("[name=amount]").value, reference: form.querySelector("[name=reference]").value });
+        form.querySelector("[name=amount]").value = "";
+        form.querySelector("[name=reference]").value = "";
+        toast("Deposit submitted for review.");
+        await load();
+      } catch (e) { toast(e.message); }
+    },
+    async opayReview(v, button) {
+      const [id, decision] = v.split("|");
+      const ref = button.closest("tr").querySelector("[name=verifiedRef]").value;
+      if (decision === "approved" && !ref.trim()) return toast("Enter the reference from your OPay records.");
+      const text = decision === "approved" ? "Have you confirmed the exact amount and transaction reference in your OPay account? This credits the customer’s wallet." : "Reject this deposit request?";
+      if (!window.confirm(text)) return;
+      try {
+        await api("opay", { action: "review", id, decision, reference: ref });
+        toast(decision === "approved" ? "Deposit approved and wallet credited." : "Deposit rejected.");
+        await load();
+      } catch (e) { toast(e.message); }
+    },
+    async opayRefresh() { await load(); },
     async auth() {
       const em = g("em").toLowerCase(), pw = $("pw").value, nm = g("nm");
       if (!/^\S+@\S+\.\S+$/.test(em)) return fail({ message: "Enter a valid email address." });
@@ -132,7 +156,7 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
   document.addEventListener("click", async e => {
     const b = e.target.closest("[data-act]"); if (!b || !H[b.dataset.act]) return;
     e.stopImmediatePropagation(); e.preventDefault(); if (busy) return; busy = true;
-    try { await H[b.dataset.act](b.dataset.v); } catch (er) { fail(er); } busy = false;
+    try { await H[b.dataset.act](b.dataset.v, b); } catch (er) { fail(er); } busy = false;
   }, true);
   document.addEventListener("change", async e => {
     const d = e.target.dataset && e.target.dataset.price; if (!d) return; e.stopImmediatePropagation();
@@ -146,10 +170,38 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
     try { await api("admin", { action: "code", grp, plan: S.plans[grp][+i][0], code: e.target.value.trim() }); toast("Code saved"); } catch (er) { fail(er); }
   }, true);
   window.syncPlans = () => {}; // the server already sends the right prices for each customer
-  const dvaCard = () => { if (!S.user || !me()) return ""; const d = me().dva;
+  const dvaCard = () => { if (!S.user || !me() || !S.cfg.paystack) return ""; const d = me().dva;
     return `<div class="note"><b>Fund by bank transfer</b><br>${d ? `<small>Send money to this account. Your wallet is credited automatically.</small><p style="margin:6px 0 0"><b>${esc(d.bank)}</b><br><code>${esc(d.number)}</code><br><small>${esc(d.name)}</small></p><div class="row" style="margin:8px 0 0"><button class="pill glass" data-act="copy" data-v="${esc(d.number)}">Copy number</button></div>` : `<small>Get your own account number. Transfers are added to your wallet automatically.</small><div class="row" style="margin:8px 0 0"><button class="pill acc" data-act="dva">Get my account number</button></div>`}</div>`; };
-  const w1 = PAGES.wallet; PAGES.wallet = () => { const h = w1(); return S.user ? h.replace("Add money, then buy data from your balance.</p>", 'Add money, then buy data from your balance.</p><div class="card glass scrp" style="margin:12px 0">' + dvaCard() + "</div>") : h; };
-  const s1 = SCR.wal; SCR.wal = c => s1(c) + (V.ts ? "" : dvaCard());
+  const depositDate = d => new Date(d).toLocaleString("en-NG", { timeZone: "Africa/Lagos" });
+  const depositMoney = n => Number(n).toLocaleString("en-NG", { style: "currency", currency: "NGN" });
+  const opayCard = prefix => {
+    const { account, history = [] } = S.opay || {};
+    if (!account && !history.length) return S.cfg.paystack ? "" : '<p class="sub">Wallet funding is currently unavailable.</p>';
+    return `<div class="note" data-opay-form><h3>OPay bank transfer</h3>
+      ${account ? `<p>Send your transfer to <b>${esc(account.name)}</b> at <b>OPay</b>.</p><p><code>${esc(account.number)}</code> <button class="pill glass" data-act="copy" data-v="${esc(account.number)}">Copy number</button></p>
+      <p class="sub">After paying, enter the exact amount and the OPay transaction reference. Your wallet is credited after we confirm the transfer.</p>
+      <label for="${prefix}opay-amount">Amount sent (₦)</label><input id="${prefix}opay-amount" name="amount" inputmode="decimal" maxlength="9">
+      <label for="${prefix}opay-ref">OPay transaction reference</label><input id="${prefix}opay-ref" name="reference" maxlength="100">
+      <div class="row"><button class="pill acc" data-act="opaySubmit">Submit deposit</button></div>` : ""}
+      ${history.length ? `<h3>Recent OPay deposits</h3>${history.map(d => `<p><b>${depositMoney(d.amount)}</b> · ${esc({pending:"Pending review",approved:"Approved",rejected:"Rejected"}[d.status])}<br><small>${esc(d.transfer_ref)} · ${esc(depositDate(d.created_at))}</small></p>`).join("")}<button class="pill glass" data-act="opayRefresh">Refresh status</button>` : ""}</div>`;
+  };
+  AT.push(["opay", "OPay deposits"]);
+  const adminPage = PAGES.admin;
+  PAGES.admin = () => {
+    const h = adminPage();
+    if (S.user?.role !== "admin" || V.at !== "opay") return h;
+    const { queue = [], queueError } = S.opay || {};
+    const rows = queue.map(d => `<tr><td>${esc(d.profiles?.email || "")}</td><td>${depositMoney(d.amount)}</td><td><code>${esc(d.transfer_ref)}</code><br><small>${esc(depositDate(d.created_at))}</small></td><td>
+      <input name="verifiedRef" aria-label="Reference verified in OPay" placeholder="Reference verified in OPay" maxlength="100">
+      <button class="pill acc" data-act="opayReview" data-v="${esc(d.id)}|approved">Approve</button>
+      <button class="pill glass" data-act="opayReview" data-v="${esc(d.id)}|rejected">Reject</button></td></tr>`).join("");
+    return h.slice(0,-6) + `<p class="sub">Open OPay and match the exact amount and transaction reference to a completed incoming transfer before approving.</p>
+      <div class="row"><button class="pill glass" data-act="opayRefresh">Refresh deposits</button></div>
+      ${queueError ? '<p>Could not load OPay deposits. Check that the deposit migration has been applied.</p>' : rows ? '<div class="scroll glass"><table><tr><th>Customer</th><th>Amount</th><th>Claimed transaction</th><th>Review</th></tr>' + rows + '</table></div>' : '<p>No pending deposits.</p>'}</div>`;
+  };
+  const w1 = PAGES.wallet; PAGES.wallet = () => { const h = w1(); return S.user ? h.replace("Add money, then buy data from your balance.</p>", 'Add money, then buy data from your balance.</p><div class="card glass scrp" style="margin:12px 0">' + opayCard("wallet-") + dvaCard() + "</div>") : h; };
+  const s1 = SCR.wal; SCR.wal = c => !S.user ? s1(c) : S.cfg.paystack ? s1(c) + (V.ts ? "" : opayCard("phone-") + dvaCard()) :
+    `<h3>Wallet</h3><p>Balance: ${N(me().balance)}</p>` + opayCard("phone-");
   const newPw = () => { const d = document.createElement("div"); d.className = "rcw";
     d.innerHTML = '<div class="rcp"><h3>Choose a new password</h3><label for="np">New password</label><input id="np" type="password" autocomplete="new-password"><div class="msg" id="npm"></div><div class="row"><button class="pill acc" id="nps">Save password</button></div></div>';
     document.body.appendChild(d);
@@ -159,7 +211,7 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
       if (error) { d.querySelector("#npm").textContent = error.message; return; } d.remove(); toast("Password updated."); }; };
 
   S.user = null; S.orders = []; S.users = []; S.funds = [];
-  sb.auth.onAuthStateChange((ev, s) => { token = s ? s.access_token : null; if (ev === "PASSWORD_RECOVERY") newPw();
+  sb.auth.onAuthStateChange((ev, s) => { const nextToken = s ? s.access_token : null; if (token !== nextToken) S.opay = null; token = nextToken; if (ev === "PASSWORD_RECOVERY") newPw();
     setTimeout(async () => {
       await load();
       const ref = new URLSearchParams(location.search).get("reference");

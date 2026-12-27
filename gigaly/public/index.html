@@ -251,7 +251,7 @@ ${msg()}${s?'<p class="sub" style="font-size:13px;margin-top:10px">By creating a
 <div class="row" style="justify-content:space-between"><button class="pill glass" data-act="mode">${s?"I have an account":"I need an account"}</button></div></div></div>`},
 wallet(){if(!S.user)return gate();const u=me(),mine=S.orders.filter(o=>o.u===u.email).reverse();return `<div class="page"><h2>Wallet</h2><p class="sub">Add money, then buy data from your balance.</p>
 <div class="grid3"><div class="stat glass"><b>${N(u.balance)}</b><span>Balance</span></div><div class="stat glass"><b>${mine.length}</b><span>Orders</span></div><div class="stat glass"><b>${N(mine.reduce((a,o)=>a+o.amt,0))}</b><span>Total spent</span></div></div>
-<div class="row"><span class="sub" style="align-self:center">Add money:</span>${[1000,5000,10000].map(a=>`<button class="pill glass" data-act="fund" data-v="${a}">+ ${N(a)}</button>`).join("")}</div>
+${S.cfg.paystack===false?"":`<div class="row"><span class="sub" style="align-self:center">Add money:</span>${[1000,5000,10000].map(a=>`<button class="pill glass" data-act="fund" data-v="${a}">+ ${N(a)}</button>`).join("")}</div>`}
 <h2 style="font-size:20px;margin-top:22px">Order history</h2>${orders(mine,false)}<h2 style="font-size:20px;margin-top:22px">Wallet history</h2>${fh(u.email)}</div>`},
 api(){if(!S.user)return gate();const u=me();return `<div class="page"><h2>API for resellers</h2><p class="sub">Sell data from your own app or site. Every request is paid from your wallet.</p>
 <div class="tabs">${[["api","API keys"],["docs","Endpoints"],["examples","Code examples"]].map(t=>`<a class="pill glass" href="#${t[0]}" ${V.r===t[0]?'aria-current="page"':""}>${t[1]}</a>`).join("")}</div>
