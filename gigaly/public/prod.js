@@ -1,0 +1,171 @@
+// Connects the storefront (index.html) to the real backend. Runs after the page script.
+try { const q = new URLSearchParams(location.search).get("ref"); if (q) localStorage.setItem("gigaly-ref", q.slice(0, 12)); } catch (e) {}
+(async () => {
+  const cfg = await fetch("/api/config").then(r => r.json());
+  const sb = supabase.createClient(cfg.url, cfg.anon);
+  let token = null, busy = false;
+  const api = async (p, b) => {
+    const r = await fetch("/api/" + p, { method: b ? "POST" : "GET",
+      headers: { "Content-Type": "application/json", ...(token ? { Authorization: "Bearer " + token } : {}) }, body: b ? JSON.stringify(b) : undefined });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { const e = new Error(j.error || "Something went wrong. Please try again."); e.code = j.code; throw e; }
+    return j;
+  };
+  const load = async () => {
+    try { const j = await api("state"); S.user = j.user; S.orders = j.orders; S.users = j.users; S.funds = j.funds; S.sched = j.sched || []; S.rm = j.rm !== false;
+      S.plans = Object.assign({}, S.plans, j.plans); S.notices = j.notices; S.cfg = Object.assign({}, S.cfg, j.cfg); } catch (e) {}
+    render();
+  };
+  const fail = e => { say(e.message); render(); };
+  const g = i => ($(i) ? $(i).value.trim() : "");
+  const fx = c => { V.fx = Date.now(); V.cl = c || 0; setTimeout(() => { V.fx = 0; V.cl = 0; render(); }, 1100); buzz(); };
+  const cfgIn = () => ({ wa: g("cwa").replace(/\D/g, "") || S.cfg.wa, dev: g("cdev").replace(/\D/g, "") || S.cfg.dev,
+    bonus: g("cbonus").replace(/\D/g, "") || S.cfg.bonus, ptv: g("cptv").replace(/\D/g, "") || S.cfg.ptv, rdisc: g("crd").replace(/\D/g, "") || S.cfg.rdisc, rfee: g("crf").replace(/\D/g, "") || S.cfg.rfee, off: JSON.stringify(S.cfg.off) });
+  const money = async (a, v) => {
+    const u = S.users[+v], n = Math.round(+g("cr" + v));
+    if (!(n > 0)) { V.cm = "Enter an amount first."; return render(); }
+    await api("admin", { action: a, uid: u.id, amount: n });
+    V.cm = (a === "credit" ? "₦" + n.toLocaleString("en-NG") + " credited to " : "₦" + n.toLocaleString("en-NG") + " debited from ") + u.name + "."; await load();
+  };
+
+  // ---- Buying with a PIN (checked on the server) ----
+  const doBuy = async pin => {
+    const p = V.pn, pg = { data: V.net, exam: "Exam pins", tv: "Cable TV" }[V.svc], o = { svc: V.svc, net: V.net, pi: V.pi, plan: pg ? S.plans[pg][V.pi][0] : undefined, phone: V.phone, tgt: V.tgt, amt: V.amt, disco: V.disco, kind: V.kind };
+    const j = await api("purchase", { ...o, pin });
+    V.last = { ...o, label: j.out.split(". Order")[0] }; V.pn = null; V.done = j.out; say(""); fx(0);
+    if (j.points > 0) toast("+" + j.points + " points earned");
+    await load();
+  };
+  const doBulk = async pin => {
+    const { L } = bkTotal(), pl = bkPlan();
+    const j = await api("me", { action: "bulk", pin, svc: pl.g ? "airtime" : "data", net: V.net, pi: V.pi, plan: pl.g ? undefined : pl.plan, amt: V.ba, numbers: L });
+    V.pn = null; V.bkres = j.results.map(r => [r.phone, r.ok ? "Sent" : r.msg]); fx(0); await load();
+  };
+  const doRcard = async pin => { const j = await api("purchase", { svc: "rcard", net: V.net, den: V.rcd || 100, qty: V.rcq || 5, pin }); V.pn = null; V.rcres = j.ref; fx(0); await load(); };
+  window.pkey = d => { const p = V.pn; if (!p || p.busy || p.buf.length >= 4) return; p.buf += d;
+    if (p.buf.length === 4) setTimeout(() => { if (V.pn === p) { window.pinDone(); render(); } }, 170); };
+  window.pinDone = async () => {
+    const p = V.pn, b = p.buf; p.buf = ""; p.busy = true;
+    try {
+      if (p.step === "enter") {
+        if (p.flow === "pay") await (p.act === "bulk" ? doBulk(b) : p.act === "rcard" ? doRcard(b) : doBuy(b));
+        else if (p.flow === "sched") { await api("me", { action: "schedAdd", pin: b, days: V.sd, order: V.last }); V.pn = null; toast("Auto-buy is on"); await load(); }
+        else { p.pin = b; p.step = "new"; p.msg = ""; }
+      } else if (p.step === "new") { p.first = b; p.step = "confirm"; p.msg = ""; }
+      else if (b !== p.first) { p.step = "new"; p.msg = "PINs did not match. Try again."; }
+      else { await api("me", { action: "pinSet", pin: b, current: p.pin || "" }); await load();
+        if (p.flow === "pay") await (p.act === "bulk" ? doBulk(b) : p.act === "rcard" ? doRcard(b) : doBuy(b)); else { V.pn = null; toast("PIN saved"); } }
+    } catch (e) {
+      if (e.code === "pin") { p.msg = e.message; p.step = me() && me().pin ? "enter" : "new"; p.pin = ""; }
+      else { V.pn = null; say(e.message); toast(e.message); }
+    }
+    p.busy = false; render();
+  };
+
+  // ---- Rewards (the server decides everything) ----
+  window.claim = async () => { try { const j = await api("me", { action: "claim" }); await load(); fx(j.reward); } catch (e) { toast(e.message); } };
+  window.redeem = async () => { try { const j = await api("me", { action: "redeem" }); await load(); fx(0); toast("₦" + j.naira + " added to your wallet"); } catch (e) { toast(e.message); } };
+  window.mission = async id => { try { const j = await api("me", { action: "mission", id }); await load(); fx(j.reward); } catch (e) { toast(e.message); } };
+
+  SCR.auto = () => { if (!S.user) return needLogin("Auto-buy"); const l = S.sched || [];
+    return `<h3>Auto-buy</h3><p class="sub">Orders that repeat by themselves. Keep enough money in your wallet. After any purchase, tap Repeat weekly or monthly.</p>${l.length ? l.map(s =>
+      `<div class="note"><b>${esc(s.label)}</b><br><small>Every ${s.days} days · next ${esc(s.next)}${s.last ? " · last: " + esc(s.last) : ""}</small><div class="row" style="margin:6px 0 0"><button class="pill glass" data-act="scdel" data-v="${s.id}">Stop</button></div></div>`).join("") : "<p class='sub'>No auto-buys yet.</p>"}`; };
+
+  const H = {
+    async auth() {
+      const em = g("em").toLowerCase(), pw = $("pw").value, nm = g("nm");
+      if (!/^\S+@\S+\.\S+$/.test(em)) return fail({ message: "Enter a valid email address." });
+      if (pw.length < 6) return fail({ message: "Use a password with at least 6 characters." });
+      if (V.mode === "signup") {
+        if (!nm) return fail({ message: "Enter your name." });
+        const { data, error } = await sb.auth.signUp({ email: em, password: pw, options: { data: { name: nm, ref: localStorage.getItem("gigaly-ref") || "" } } });
+        if (error) return fail(error);
+        if (!data.session) { say("Check your email to confirm your account, then log in.", 1); return render(); }
+      } else {
+        const { error } = await sb.auth.signInWithPassword({ email: em, password: pw });
+        if (error) return fail({ message: "Wrong email or password." });
+      }
+      say(""); go("buy");
+    },
+    async forgot() {
+      const em = g("em").toLowerCase();
+      if (!/^\S+@\S+\.\S+$/.test(em)) return fail({ message: "Type your email above first, then tap Forgot password." });
+      const { error } = await sb.auth.resetPasswordForEmail(em, { redirectTo: location.origin });
+      if (error) return fail(error); say("If that email has an account, a reset link is on its way.", 1); render();
+    },
+    async logout() { await sb.auth.signOut(); go("buy"); },
+    async pay() { const r = pay(true); if (r === 2) pinOpen("pay"); render(); },
+    async fund(v) { V.ta = v; V.ts = ""; V.ph = "wal"; render(); },
+    async tpay(v) {
+      V.ts = "proc"; V.tm = v; render();
+      try { const j = await api("topup", { amount: +V.ta, method: v }); location.href = j.url; }
+      catch (e) { V.ts = "pick"; V.pm = e.message; render(); }
+    },
+    async genkey() { const j = await api("key", {}); me().key = j.key; V.show = true; render(); },
+    async post() { const t = g("nt"), m = g("nm2"); if (!t || !m) return fail({ message: "Add a title and a message." });
+      await api("admin", { action: "post", t, m }); say("Announcement posted. Users see it in their phone.", 1); await load(); },
+    async delnote(v) { await api("admin", { action: "delnote", id: +v }); say(""); await load(); },
+    async savecfg() { await api("admin", { action: "cfg", cfg: cfgIn() }); say("Settings saved.", 1); await load(); },
+    async pause(v) { const c = cfgIn(); c.off = JSON.stringify(Object.assign({}, S.cfg.off, { [v]: !S.cfg.off[v] })); await api("admin", { action: "cfg", cfg: c }); say(""); await load(); },
+    async aladd() { const pl = S.plans[V.net][V.pi], pr = +V.alp || 0;
+      if (!(pr > 0 && pr < pl[1])) { say("Enter a price lower than today\u2019s \u20a6" + pl[1].toLocaleString("en-NG") + "."); return render(); }
+      await api("me", { action: "alertAdd", grp: V.net, plan: pl[0], price: pr }); V.alp = ""; say("Alert set.", 1); await load(); },
+    async aldel(v) { await api("me", { action: "alertDel", id: me().al[+v].id }); await load(); },
+    async rmail() { const on = S.rm === false; await api("me", { action: "prefs", email_receipts: on }); toast(on ? "Email receipts on" : "Email receipts off"); await load(); },
+    async addplan() { const grp = $("npg").value, name = g("npn"), price = Math.round(+g("npp")), validity = g("npv") || "30 days", code = g("npc");
+      if (!name || !(price > 0)) { V.cm = "Enter a plan name and a price."; return render(); }
+      await api("admin", { action: "addplan", grp, name, price, validity, code }); V.cm = "Plan added."; await load(); },
+    async upgrade() { await api("me", { action: "upgrade" }); fx(0); toast("Welcome, reseller. Your prices are lower now"); await load(); },
+    async dva() { await api("me", { action: "dva" }); await load(); },
+    async copy(v) { try { await navigator.clipboard.writeText(v); toast("Copied"); } catch (e) { toast(v); } },
+    credit: v => money("credit", v), debit: v => money("debit", v),
+    async susp(v) { const u = S.users[+v]; await api("admin", { action: "suspend", uid: u.id, value: !u.off }); V.cm = u.name + (u.off ? " restored." : " suspended."); await load(); },
+    async pinreset(v) { const u = S.users[+v]; await api("admin", { action: "pinreset", uid: u.id }); V.cm = "PIN cleared for " + u.name + "."; await load(); },
+    async benadd() { const n = g("bn"), p = g("bp").replace(/\D/g, "");
+      if (!n || !/^0[789][01]\d{8}$/.test(p)) { V.bm = "Enter a name and a valid 11-digit number."; return render(); }
+      V.bm = ""; await api("me", { action: "contactAdd", name: n, phone: p }); toast("Contact saved"); await load(); },
+    async bendel(v) { await api("me", { action: "contactDel", id: me().ben[+v].id }); await load(); },
+    async sched(v) { if (!V.last) return toast("Buy something first, then repeat it."); V.sd = +v; pinOpen("sched"); render(); },
+    async scdel(v) { await api("me", { action: "schedDel", id: +v }); await load(); }
+  };
+  // Capture phase: these actions go to the server instead of the demo handlers.
+  document.addEventListener("click", async e => {
+    const b = e.target.closest("[data-act]"); if (!b || !H[b.dataset.act]) return;
+    e.stopImmediatePropagation(); e.preventDefault(); if (busy) return; busy = true;
+    try { await H[b.dataset.act](b.dataset.v); } catch (er) { fail(er); } busy = false;
+  }, true);
+  document.addEventListener("change", async e => {
+    const d = e.target.dataset && e.target.dataset.price; if (!d) return; e.stopImmediatePropagation();
+    const [grp, i] = d.split("|");
+    try { await api("admin", { action: "price", grp, plan: S.plans[grp][+i][0], price: +e.target.value }); await load(); } catch (er) { fail(er); }
+  }, true);
+
+  document.addEventListener("change", async e => {
+    const d = e.target.dataset && e.target.dataset.code; if (!d) return; e.stopImmediatePropagation();
+    const [grp, i] = d.split("|");
+    try { await api("admin", { action: "code", grp, plan: S.plans[grp][+i][0], code: e.target.value.trim() }); toast("Code saved"); } catch (er) { fail(er); }
+  }, true);
+  window.syncPlans = () => {}; // the server already sends the right prices for each customer
+  const dvaCard = () => { if (!S.user || !me()) return ""; const d = me().dva;
+    return `<div class="note"><b>Fund by bank transfer</b><br>${d ? `<small>Send money to this account. Your wallet is credited automatically.</small><p style="margin:6px 0 0"><b>${esc(d.bank)}</b><br><code>${esc(d.number)}</code><br><small>${esc(d.name)}</small></p><div class="row" style="margin:8px 0 0"><button class="pill glass" data-act="copy" data-v="${esc(d.number)}">Copy number</button></div>` : `<small>Get your own account number. Transfers are added to your wallet automatically.</small><div class="row" style="margin:8px 0 0"><button class="pill acc" data-act="dva">Get my account number</button></div>`}</div>`; };
+  const w1 = PAGES.wallet; PAGES.wallet = () => { const h = w1(); return S.user ? h.replace("Add money, then buy data from your balance.</p>", 'Add money, then buy data from your balance.</p><div class="card glass scrp" style="margin:12px 0">' + dvaCard() + "</div>") : h; };
+  const s1 = SCR.wal; SCR.wal = c => s1(c) + (V.ts ? "" : dvaCard());
+  const newPw = () => { const d = document.createElement("div"); d.className = "rcw";
+    d.innerHTML = '<div class="rcp"><h3>Choose a new password</h3><label for="np">New password</label><input id="np" type="password" autocomplete="new-password"><div class="msg" id="npm"></div><div class="row"><button class="pill acc" id="nps">Save password</button></div></div>';
+    document.body.appendChild(d);
+    d.querySelector("#nps").onclick = async () => { const v = d.querySelector("#np").value;
+      if (v.length < 6) { d.querySelector("#npm").textContent = "Use at least 6 characters."; return; }
+      const { error } = await sb.auth.updateUser({ password: v });
+      if (error) { d.querySelector("#npm").textContent = error.message; return; } d.remove(); toast("Password updated."); }; };
+
+  S.user = null; S.orders = []; S.users = []; S.funds = [];
+  sb.auth.onAuthStateChange((ev, s) => { token = s ? s.access_token : null; if (ev === "PASSWORD_RECOVERY") newPw();
+    setTimeout(async () => {
+      await load();
+      const ref = new URLSearchParams(location.search).get("reference");
+      if (s && ref) {
+        try { const r = await api("topup", { reference: ref }); toast(r.ok ? "Payment received. Your wallet has been updated." : "We could not confirm that payment yet. If you were charged, contact support."); } catch (e) {}
+        history.replaceState(null, "", location.pathname); await load(); go("wallet");
+      }
+    }, 0); });
+})();
