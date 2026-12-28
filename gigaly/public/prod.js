@@ -171,17 +171,18 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
   }, true);
   window.syncPlans = () => {}; // the server already sends the right prices for each customer
   const dvaCard = () => { if (!S.user || !me() || !S.cfg.paystack) return ""; const d = me().dva;
-    return `<div class="note"><b>Fund by bank transfer</b><br>${d ? `<small>Send money to this account. Your wallet is credited automatically.</small><p style="margin:6px 0 0"><b>${esc(d.bank)}</b><br><code>${esc(d.number)}</code><br><small>${esc(d.name)}</small></p><div class="row" style="margin:8px 0 0"><button class="pill glass" data-act="copy" data-v="${esc(d.number)}">Copy number</button></div>` : `<small>Get your own account number. Transfers are added to your wallet automatically.</small><div class="row" style="margin:8px 0 0"><button class="pill acc" data-act="dva">Get my account number</button></div>`}</div>`; };
+    return `<div class="note deposit-method"><h3><i>${ico("wallet",18)}</i> Bank transfer</h3>
+      ${d ? `<p>Transfer to your dedicated account. Your wallet is credited automatically after the transfer is received.</p><p style="margin:10px 0 0"><b>${esc(d.bank)}</b><br><code>${esc(d.number)}</code><br><small>${esc(d.name)}</small></p><div class="row" style="margin:8px 0 0"><button class="pill glass" data-act="copy" data-v="${esc(d.number)}">Copy account number</button></div>` : `<p>Get a personal account number for automatic wallet funding.</p><div class="row" style="margin:8px 0 0"><button class="pill acc" data-act="dva">Get my account number</button></div>`}</div>`; };
   const depositDate = d => new Date(d).toLocaleString("en-NG", { timeZone: "Africa/Lagos" });
   const depositMoney = n => Number(n).toLocaleString("en-NG", { style: "currency", currency: "NGN" });
   const opayCard = prefix => {
     const { account, history = [] } = S.opay || {};
     if (!account && !history.length) return S.cfg.paystack ? "" : '<p class="sub">Wallet funding is currently unavailable.</p>';
-    return `<div class="note" data-opay-form><h3>OPay bank transfer</h3>
-      ${account ? `<p>Send your transfer to <b>${esc(account.name)}</b> at <b>OPay</b>.</p><p><code>${esc(account.number)}</code> <button class="pill glass" data-act="copy" data-v="${esc(account.number)}">Copy number</button></p>
+    return `<div class="note deposit-method" data-opay-form><h3><i>${ico("phone",18)}</i> OPay transfer</h3>
+      ${account ? `<p>Send your transfer to <b>${esc(account.name)}</b> at <b>OPay</b>.</p><p style="margin:10px 0 0"><code>${esc(account.number)}</code> <button class="pill glass" data-act="copy" data-v="${esc(account.number)}">Copy account number</button></p>
       <p class="sub">After paying, enter the exact amount and the OPay transaction reference. Your wallet is credited after we confirm the transfer.</p>
-      <label for="${prefix}opay-amount">Amount sent (₦)</label><input id="${prefix}opay-amount" name="amount" inputmode="decimal" maxlength="9">
-      <label for="${prefix}opay-ref">OPay transaction reference</label><input id="${prefix}opay-ref" name="reference" maxlength="100">
+      <label for="${prefix}opay-amount">Amount sent (₦)</label><input id="${prefix}opay-amount" name="amount" inputmode="decimal" autocomplete="off" maxlength="9">
+      <label for="${prefix}opay-ref">OPay transaction reference</label><input id="${prefix}opay-ref" name="reference" autocomplete="off" maxlength="100">
       <div class="row"><button class="pill acc" data-act="opaySubmit">Submit deposit</button></div>` : ""}
       ${history.length ? `<h3>Recent OPay deposits</h3>${history.map(d => `<p><b>${depositMoney(d.amount)}</b> · ${esc({pending:"Pending review",approved:"Approved",rejected:"Rejected"}[d.status])}<br><small>${esc(d.transfer_ref)} · ${esc(depositDate(d.created_at))}</small></p>`).join("")}<button class="pill glass" data-act="opayRefresh">Refresh status</button>` : ""}</div>`;
   };
@@ -199,7 +200,9 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
       <div class="row"><button class="pill glass" data-act="opayRefresh">Refresh deposits</button></div>
       ${queueError ? '<p>Could not load OPay deposits. Check that the deposit migration has been applied.</p>' : rows ? '<div class="scroll glass"><table><tr><th>Customer</th><th>Amount</th><th>Claimed transaction</th><th>Review</th></tr>' + rows + '</table></div>' : '<p>No pending deposits.</p>'}</div>`;
   };
-  const w1 = PAGES.wallet; PAGES.wallet = () => { const h = w1(); return S.user ? h.replace("Add money, then buy data from your balance.</p>", 'Add money, then buy data from your balance.</p><div class="card glass scrp" style="margin:12px 0">' + opayCard("wallet-") + dvaCard() + "</div>") : h; };
+  const w1 = PAGES.wallet; PAGES.wallet = () => { const h = w1(); if (!S.user) return h;
+    const methods = opayCard("wallet-") + dvaCard();
+    return h.replace("Add money, then buy data from your balance.</p>", 'Add money, then buy data from your balance.</p><section class="card glass scrp" style="margin:12px 0"><h3 class="sech">More ways to add money</h3><p class="sub" style="font-size:13px">Choose the transfer option that works for you.</p><div class="deposit-methods">' + methods + '</div><div class="deposit-secure">' + ico("lock",16) + '<span>Never share your payment PIN or password. OPay deposits are credited after manual confirmation.</span></div></section>'); };
   const s1 = SCR.wal; SCR.wal = c => !S.user ? s1(c) : S.cfg.paystack ? s1(c) + (V.ts ? "" : opayCard("phone-") + dvaCard()) :
     `<h3>Wallet</h3><p>Balance: ${N(me().balance)}</p>` + opayCard("phone-");
   const newPw = () => { const d = document.createElement("div"); d.className = "rcw";
