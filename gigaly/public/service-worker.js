@@ -1,5 +1,5 @@
-const CACHE = "gigaly-shell-v1";
-const SHELL = ["/", "/manifest.webmanifest", "/prod.js", "/icon-192.png", "/icon-512.png", "/apple-touch-icon.png"];
+const CACHE = "gigaly-shell-v2";
+const SHELL = ["/", "/manifest.webmanifest", "/prod.js", "/brand/gigaly-mark.svg", "/brand/gigaly-192.png", "/brand/gigaly-512.png", "/brand/gigaly-maskable-512.png", "/brand/gigaly-apple-180.png"];
 
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting()));

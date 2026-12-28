@@ -1,9 +1,12 @@
+import { networks, partnerEnabled } from "../lib/vtung.js";
 import { admin, userFrom, bad } from "../lib/db.js";
 const id = () => "ADM" + Date.now() + Math.random().toString(36).slice(2, 6);
 export default async function handler(req, res) {
   if (req.method !== "POST") return bad(res, 405, "POST only.");
   const u = await userFrom(req); if (!u || u.role !== "admin") return bad(res, 403, "Admins only.");
   const b = req.body || {}, n = Math.round(+b.amount);
+  if (partnerEnabled() && ["price","code","addplan"].includes(b.action) && Object.hasOwn(networks,b.grp))
+    return bad(res,400,"VTU.ng manages data plans and prices.");
   try {
     switch (b.action) {
       case "credit": if (!(n > 0)) return bad(res, 400, "Enter an amount."); await admin.rpc("credit_wallet", { uid: b.uid, amt: n, ref: id(), method: "Admin credit" }); break;

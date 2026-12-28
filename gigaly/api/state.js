@@ -1,3 +1,4 @@
+import { catalogue, networks, partnerEnabled } from "../lib/vtung.js";
 import { admin, userFrom } from "../lib/db.js";
 import { opayAccount } from "../lib/opay.js";
 import { lag } from "../lib/rewards.js";
@@ -13,9 +14,12 @@ export default async function handler(req, res) {
   const c = Object.fromEntries((st.data || []).map(r => [r.key, r.value]));
   const isA0 = u && u.role === "admin", disc = u && u.tier === "reseller" && !isA0 ? (+c.rdisc || 0) : 0, plans = {};
   for (const p of pl.data || []) (plans[p.grp] ??= []).push([p.name, disc ? Math.round(+p.price * (1 - disc / 100)) : +p.price, p.validity || "30 days", isA0 ? (p.code || "") : ""]);
+  if (partnerEnabled()) await Promise.all(Object.keys(networks).map(async n => {
+    plans[n] = (await catalogue(n)).map(p => [p.name, disc ? Math.round(p.price * (1 - disc / 100)) : p.price, p.validity, ""]);
+  }));
   const out = { plans, user: null, orders: [], users: [], funds: [], sched: [],
     notices: (nt.data || []).map(n => ({ id: n.id, t: n.title, m: n.message, d: new Date(n.created_at).toDateString().slice(0, 10), at: n.created_at })),
-    cfg: { paystack: Boolean(process.env.PAYSTACK_SECRET_KEY), wa: c.wa, dev: c.dev, bonus: +c.bonus || 0, ptv: +c.ptv || 0, rdisc: +c.rdisc || 0, rfee: +c.rfee || 0, off: JSON.parse(c.off || "{}") } };
+    cfg: { vtuCatalogue: partnerEnabled(), paystack: Boolean(process.env.PAYSTACK_SECRET_KEY), wa: c.wa, dev: c.dev, bonus: +c.bonus || 0, ptv: +c.ptv || 0, rdisc: +c.rdisc || 0, rfee: +c.rfee || 0, off: JSON.parse(c.off || "{}") } };
   if (u) {
     const isA = u.role === "admin";
     out.user = { name: u.name, email: u.email, role: u.role, code: u.ref_code };
@@ -35,7 +39,7 @@ export default async function handler(req, res) {
       admin.from("user_notices").select("*").eq("user_id", u.id).order("id"), deposits, queue]);
     out.opay = { account: dep.error || u.suspended ? null : opayAccount(), history: dep.data || [],
       queue: pending.data || [], queueError: Boolean(pending.error) };
-    out.orders = (o.data || []).reverse().map(x => ({ id: x.ref, t: hhmm(x.created_at), d: x.status === "delivered" ? lag(x.created_at) : "", net: x.network, plan: x.plan, phone: x.target, amt: +x.amount, u: x.profiles.email, tok: x.token || "", st: x.status }));
+    out.orders = (o.data || []).reverse().map(x => ({ id: x.ref, t: hhmm(x.created_at), d: x.status === "delivered" ? lag(x.created_at) : "", net: x.network, plan: x.plan, phone: x.target, amt: +x.amount, u: x.profiles.email, tok: x.token || "", st: x.status, vtu: Boolean(x.vtu_key) }));
     out.funds = (f.data || []).reverse().map(x => ({ id: x.reference, t: hhmm(x.created_at), d: x.method === "Paystack" ? lag(x.created_at) : "", amt: +x.amount, u: x.profiles.email, m: x.method }));
     const base = p => ({ id: p.id, name: p.name, email: p.email, balance: +p.balance, pin: !!p.pin_hash, pts: p.points || 0, streak: p.streak || 0, last: p.last_checkin || null, off: !!p.suspended, tier: p.tier });
     const self = { ...base(u), dva: u.dva_number ? { bank: u.dva_bank, number: u.dva_number, name: u.dva_name } : null, key: u.key_prefix ? u.key_prefix + "••••••••••••" : null,

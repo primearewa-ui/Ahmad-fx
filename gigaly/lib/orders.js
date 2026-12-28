@@ -1,10 +1,17 @@
 import { admin } from "./db.js";
+import { catalogue, partnerEnabled } from "./vtung.js";
+import { purchasePartner } from "./vtung-orders.js";
 import { deliver } from "./vtu.js";
 import { sendReceipt } from "./mail.js";
 export const DISCOS = ["Ikeja Electric","Eko Electric","Abuja (AEDC)","Kano (KEDCO)","Ibadan (IBEDC)","Kaduna Electric","Enugu (EEDC)","Port Harcourt (PHED)","Jos (JED)","Yola (YEDC)"];
 const NETS = ["MTN","Airtel","Glo","9mobile"], PHONE = /^0[789][01]\d{8}$/, CARD = /^\d{8,13}$/;
 const E = m => { throw new Error(m); };
 export async function findPlan(grp, i) {
+  if (partnerEnabled() && NETS.includes(grp)) {
+    const plans = await catalogue(grp);
+    const plan = i.plan ? plans.find(p => p.name === i.plan) : plans[Number(i.pi ?? -1)];
+    return plan ? { ...plan, grp } : E("That bundle is no longer available. Refresh the plans and choose again.");
+  }
   const { data } = await admin.from("plans").select("*").eq("grp", grp).eq("active", true).order("price").order("id");
   const p = i.plan ? (data || []).find(r => r.name === i.plan) : (i.pi != null && i.pi !== "" ? (data || [])[+i.pi] : null);
   return p || E("Plan not found.");
@@ -24,8 +31,8 @@ export async function placeOrder(user, i, opts = {}) {
     const p = await findPlan(i.net, i); amount = eff(p.price); plan = p.name; code = p.code || ""; target = i.phone; network = i.net;
     out = `${plan} ${network} sent to ${target}`;
   } else if (svc === "airtime") {
-    if (!NETS.includes(i.net)) E("Choose a network."); amount = Math.round(+i.amt);
-    if (!(amount >= 50 && amount <= 50000)) E("Enter an airtime amount from ₦50 to ₦50,000.");
+    if (!NETS.includes(i.net)) E("Choose a network."); amount = partnerEnabled() ? Number(i.amt) : Math.round(+i.amt);
+    if (!(amount >= 50 && amount <= 50000) || !Number.isInteger(amount)) E("Enter an airtime amount from ₦50 to ₦50,000.");
     if (!PHONE.test(i.phone || "")) E(badPhone); plan = "Airtime"; target = i.phone; network = i.net;
     out = `₦${amount.toLocaleString("en-NG")} ${network} airtime sent to ${target}`;
   } else if (svc === "exam") {
@@ -46,6 +53,14 @@ export async function placeOrder(user, i, opts = {}) {
     if (!(qty >= 1 && qty <= 40)) E("Choose 1 to 40 cards.");
     amount = den * qty; network = "Recharge card"; plan = `${qty} × ₦${den} ${i.net}`; target = i.net; code = String(den); out = `${qty} ${i.net} recharge cards ready`;
   } else E("Unknown service.");
+
+  if (partnerEnabled()) {
+    if (svc === "data" || svc === "airtime") {
+      if (svc === "data" && i.quote != null && Number(i.quote) !== amount) E("The bundle price changed. Refresh and confirm the new price.");
+      return purchasePartner(user, { svc, network, plan, code, target, amount }, opts);
+    }
+    if (process.env.VTU_MODE === "live") E("This service is not connected to the supplier yet.");
+  }
 
   const since = new Date(Date.now() - 60000).toISOString();
   const { count } = await admin.from("orders").select("id", { count: "exact", head: true }).eq("user_id", user.id).gte("created_at", since);

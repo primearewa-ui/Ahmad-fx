@@ -78,7 +78,7 @@ export default async function handler(req, res) {
         if (!nums.length) E("Add at least one valid number.");
         const svc = b.svc === "airtime" ? "airtime" : "data", results = [];
         for (const n of nums) {
-          try { const r = await placeOrder(u, { svc, net: b.net, pi: b.pi, plan: b.plan, amt: b.amt, phone: n }, { bulk: true }); results.push({ phone: n, ok: true, ref: r.ref }); }
+          try { const r = await placeOrder(u, { svc, net: b.net, pi: b.pi, plan: b.plan, amt: b.amt, phone: n }, { bulk: true }); results.push({ phone: n, ok: r.status !== "failed", ref: r.ref, status: r.status || "delivered", msg: r.status === "failed" ? r.out : undefined }); }
           catch (e) { results.push({ phone: n, ok: false, msg: e.message }); }
         }
         return res.json({ results });

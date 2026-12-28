@@ -1,1 +1,13 @@
-{"name":"Gigaly","short_name":"Gigaly","start_url":"/","display":"standalone","background_color":"#eaf0fb","theme_color":"#2459ff","icons":[{"src":"/icon-192.png","sizes":"192x192","type":"image/png"},{"src":"/icon-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}]}
+{
+  "name": "Gigaly",
+  "short_name": "Gigaly",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#07101f",
+  "theme_color": "#0c1c33",
+  "icons": [
+    { "src": "/brand/gigaly-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/brand/gigaly-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/brand/gigaly-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
