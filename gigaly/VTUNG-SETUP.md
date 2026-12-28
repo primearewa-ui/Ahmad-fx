@@ -21,4 +21,10 @@ VTU.ng supplies the base prices; the existing reseller discount still applies. T
 
 <!-- /coderabbit-ai-generated:v1 --> Exam pins, electricity, cable TV, and recharge cards are outside this VTU.ng integration.
 
-Do not enable live mode until sandbox tests pass and you explicitly approve the switch. Live requests require an additional setting (`VTU_LIVE_AUTHORIZED=true`); leave it unset.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:d19c65b3d360dad2d781a76f5d9012045cff15ad3b002f0d28669072922dca95 -->
+
+For a sandbox deployment, leave `VTU_LIVE_AUTHORIZED` unset. If the project owner explicitly chooses to proceed with a real purchase, follow the [live setup guide](VTUNG-LIVE.md).
+
+<!-- /coderabbit-ai-generated:v1 -->
