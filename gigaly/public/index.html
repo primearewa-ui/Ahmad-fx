@@ -48,6 +48,24 @@ h2{font-size:28px;letter-spacing:-.03em;margin-bottom:6px}
 .plan{border:1px solid var(--line);background:var(--glass);border-radius:18px;padding:13px 6px;text-align:center;cursor:pointer;font-family:inherit;color:var(--ink)}
 .plan b{display:block;font-size:19px;letter-spacing:-.02em}.plan small{color:var(--mute);font-size:12px;display:block}.plan em{font-style:normal;font-weight:700;font-size:14px}
 .plan[aria-pressed="true"]{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc) inset}
+.bundle-picker{margin-bottom:16px}
+.bundle-current{display:grid;grid-template-columns:42px minmax(0,1fr) auto 14px;align-items:center;gap:12px;min-height:76px;padding:12px 15px;border:1px solid var(--acc);border-radius:20px;background:var(--glass);cursor:pointer;list-style:none}
+.bundle-current::-webkit-details-marker{display:none}
+.bundle-current:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+.bundle-icon{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;background:linear-gradient(145deg,#2459ff,#12c8a0);color:#fff}
+.bundle-current-label{min-width:0;display:grid;line-height:1.35}
+.bundle-current-label small,.bundle-current em{font-size:12px;color:var(--mute)}
+.bundle-current-label b{font-size:18px}
+.bundle-current em{font-style:normal;font-size:15px;font-weight:800;color:var(--ink);white-space:nowrap}
+.bundle-chevron{width:9px;height:9px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg) translateY(-2px);transition:transform .18s}
+.bundle-picker[open] .bundle-chevron{transform:rotate(225deg) translate(-2px,-1px)}
+.bundle-options{grid-template-columns:repeat(2,minmax(0,1fr));max-height:min(480px,58vh);overflow-y:auto;overscroll-behavior:contain;padding:10px;margin:8px 0 0;border:1px solid var(--line);border-radius:20px;background:var(--glass)}
+.bundle-options .plan{position:relative;min-height:100px;padding:14px 8px}
+.bundle-options .plan small{margin-top:3px}
+.bundle-options .plan .bundle-rate{margin-top:5px;font-size:11px}
+.bundle-options .plan .bundle-best{position:absolute;top:-7px;right:5px;padding:2px 6px;border-radius:99px;background:var(--ok);color:#fff;font-size:9px;line-height:1.4;font-weight:700}
+@media(min-width:700px){.bundle-options{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:380px){.bundle-current{grid-template-columns:36px minmax(0,1fr) auto 12px;gap:8px;padding:11px}.bundle-icon{width:36px;height:36px}.bundle-current-label b{font-size:16px}.bundle-options{gap:7px;padding:8px}.bundle-options .plan{padding:12px 5px}}
 label{font-size:13px;font-weight:600;color:var(--mute);display:block;margin:12px 0 6px}
 input,select{width:100%;padding:13px 15px;border-radius:15px;border:1px solid var(--line);background:var(--glass);color:var(--ink);font:600 16px inherit;font-family:inherit}
 .msg{font-size:13px;min-height:20px;margin-top:8px;color:var(--bad)}.msg.ok{color:var(--ok)}
@@ -319,7 +337,10 @@ const DISCOS=["Ikeja Electric","Eko Electric","Abuja (AEDC)","Kano (KEDCO)","Iba
 const rnd=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),x=>x%10).join("");
 const svcTabs=()=>`<div class="tabs" role="group" aria-label="Service">${SV.map(s=>`<button data-act="svc" data-v="${s[0]}" aria-pressed="${s[0]===V.svc}">${s[1]}${S.cfg.off[s[0]]?" (paused)":""}</button>`).join("")}</div>`;
 const netRow=()=>`<div class="nets">${Object.keys(C).map(k=>`<button data-act="net" data-v="${k}" aria-pressed="${k===V.net}">${nlogo(k)}${k}</button>`).join("")}</div>`;
-const list=g=>`<div class="plans${g in C?"":" wide"}">${S.plans[g].map((p,i)=>`<button class="plan" data-act="plan" data-v="${i}" aria-pressed="${i===V.pi}"><b>${p[0]}</b>${g in C?`<small>${p[2]||"30 days"}</small>`:""}<em>${N(p[1])}</em></button>`).join("")}</div>`;
+const list=g=>{const plans=S.plans[g]||[];if(g in C){const selected=plans[V.pi]||plans[0];if(!selected)return "<p class='sub'>No bundles are available for this network right now.</p>";
+const rates=plans.map(p=>({gb:gbOf(p[0]),rate:+p[1]/(gbOf(p[0])||Infinity)})),best=Math.min(...rates.filter(x=>x.gb>0).map(x=>x.rate));
+return `<details class="bundle-picker"><summary class="bundle-current" aria-label="Selected ${esc(selected[0])} bundle. Tap to see all bundles"><span class="bundle-icon">${ico("zap",20)}</span><span class="bundle-current-label"><small>Selected bundle · tap to change</small><b>${esc(selected[0])}</b><small>${esc(selected[2]||"30 days")} validity</small></span><em>${N(selected[1])}</em><i class="bundle-chevron" aria-hidden="true"></i></summary><div class="plans bundle-options" aria-label="${esc(g)} bundles">${plans.map((p,i)=>{const gb=gbOf(p[0]),rate=gb>0?Math.round(+p[1]/gb):0,isBest=gb>0&&Math.abs(rate-best)<0.5;return `<button class="plan" data-act="plan" data-v="${i}" aria-pressed="${i===V.pi}">${isBest?'<small class="bundle-best">Best value</small>':""}<b>${esc(p[0])}</b><small>${esc(p[2]||"30 days")}</small><small class="bundle-rate">${rate?N(rate)+" / GB":"Bundle price"}</small><em>${N(p[1])}</em></button>`}).join("")}</div></details>`}
+return `<div class="plans wide">${plans.map((p,i)=>`<button class="plan" data-act="plan" data-v="${i}" aria-pressed="${i===V.pi}"><b>${esc(p[0])}</b><em>${N(p[1])}</em></button>`).join("")}</div>`};
 let PX="";const fld=(id,lab,ph,val)=>`<label for="${PX+id}">${lab}</label><input id="${PX+id}" inputmode="numeric" placeholder="${ph}" value="${esc(val)}">`;
 function form(){const v=V.svc,PH=ben()+fld("phone","Phone number","08012345678",V.phone);
 if(v==="data")return netRow()+list(V.net)+PH;
