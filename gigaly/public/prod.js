@@ -30,7 +30,9 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
   const load = async () => {
     const requestToken = token;
     try { const j = await api("state"); if (requestToken !== token) return; S.user = j.user; S.orders = j.orders; S.users = j.users; S.funds = j.funds; S.sched = j.sched || []; S.opay = j.opay || null; S.rm = j.rm !== false;
-      S.plans = Object.assign({}, S.plans, j.plans); S.notices = j.notices; S.cfg = Object.assign({}, S.cfg, j.cfg); }
+      const selected = S.plans[V.net]?.[V.pi]?.[0];
+      S.plans = Object.assign({}, S.plans, j.plans);
+      if (j.cfg?.vtuCatalogue && V.svc === "data") V.pi = Math.max(0,S.plans[V.net].findIndex(p=>p[0]===selected)); S.notices = j.notices; S.cfg = Object.assign({}, S.cfg, j.cfg); }
     catch (e) { if (requestToken === token) { say("Could not refresh your account. Check your connection and try again."); toast("Could not refresh your account. Check your connection and try again."); } }
     render();
   };
@@ -48,16 +50,22 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
 
   // ---- Buying with a PIN (checked on the server) ----
   const doBuy = async pin => {
-    const p = V.pn, pg = { data: V.net, exam: "Exam pins", tv: "Cable TV" }[V.svc], o = { svc: V.svc, net: V.net, pi: V.pi, plan: pg ? S.plans[pg][V.pi][0] : undefined, phone: V.phone, tgt: V.tgt, amt: V.amt, disco: V.disco, kind: V.kind };
+    const pg = { data: V.net, exam: "Exam pins", tv: "Cable TV" }[V.svc], o = { svc: V.svc, net: V.net, pi: V.pi, plan: pg ? S.plans[pg][V.pi]?.[0] : undefined, phone: V.phone, tgt: V.tgt, amt: V.amt, disco: V.disco, kind: V.kind };
+    if (pg && !o.plan) throw new Error("Choose an available bundle.");
+    if (V.svc === "data") o.quote = S.plans[pg][V.pi][1];
     const j = await api("purchase", { ...o, pin });
+    if (j.status && j.status !== "delivered") {
+      V.pn = null; V.done = null; say(j.out, j.status === "pending"); toast(j.out); await load(); return;
+    }
     V.last = { ...o, label: j.out.split(". Order")[0] }; V.pn = null; V.done = j.out; say(""); fx(0);
     if (j.points > 0) toast("+" + j.points + " points earned");
     await load();
   };
   const doBulk = async pin => {
     const { L } = bkTotal(), pl = bkPlan();
+    if (!pl.g && !pl.plan) throw new Error("Choose an available bundle.");
     const j = await api("me", { action: "bulk", pin, svc: pl.g ? "airtime" : "data", net: V.net, pi: V.pi, plan: pl.g ? undefined : pl.plan, amt: V.ba, numbers: L });
-    V.pn = null; V.bkres = j.results.map(r => [r.phone, r.ok ? "Sent" : r.msg]); fx(0); await load();
+    V.pn = null; V.bkres = j.results.map(r => [r.phone, r.status === "pending" ? "Processing" : r.ok ? "Sent" : r.msg]); fx(0); await load();
   };
   const doRcard = async pin => { const j = await api("purchase", { svc: "rcard", net: V.net, den: V.rcd || 100, qty: V.rcq || 5, pin }); V.pn = null; V.rcres = j.ref; fx(0); await load(); };
   window.pkey = d => { const p = V.pn; if (!p || p.busy || p.buf.length >= 4) return; p.buf += d;
@@ -181,7 +189,7 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
     async delnote(v) { await api("admin", { action: "delnote", id: +v }); say(""); await load(); },
     async savecfg() { await api("admin", { action: "cfg", cfg: cfgIn() }); say("Settings saved.", 1); await load(); },
     async pause(v) { const c = cfgIn(); c.off = JSON.stringify(Object.assign({}, S.cfg.off, { [v]: !S.cfg.off[v] })); await api("admin", { action: "cfg", cfg: c }); say(""); await load(); },
-    async aladd() { const pl = S.plans[V.net][V.pi], pr = +V.alp || 0;
+    async aladd() { const pl = S.plans[V.net][V.pi], pr = +V.alp || 0; if (!pl) return toast("Choose an available bundle.");
       if (!(pr > 0 && pr < pl[1])) { say("Enter a price lower than today\u2019s \u20a6" + pl[1].toLocaleString("en-NG") + "."); return render(); }
       await api("me", { action: "alertAdd", grp: V.net, plan: pl[0], price: pr }); V.alp = ""; say("Alert set.", 1); await load(); },
     async aldel(v) { await api("me", { action: "alertDel", id: me().al[+v].id }); await load(); },
@@ -263,6 +271,11 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
       if (error) { d.querySelector("#npm").textContent = error.message; return; } d.remove(); toast("Password updated."); }; };
 
   S.user = null; S.orders = []; S.users = []; S.funds = [];
+  setInterval(() => {
+    if (!document.hidden && !busy && !V.pn &&
+        (!document.activeElement || !["INPUT","TEXTAREA","SELECT"].includes(document.activeElement.tagName)) &&
+        (S.cfg.vtuCatalogue && ["buy","data","wallet","activity"].includes(V.r))) void load();
+  }, 60000);
   sb.auth.onAuthStateChange((ev, s) => { const nextToken = s ? s.access_token : null; if (token !== nextToken) S.opay = null; token = nextToken; if (ev === "PASSWORD_RECOVERY") newPw();
     setTimeout(async () => {
       await load();

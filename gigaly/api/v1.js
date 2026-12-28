@@ -1,3 +1,4 @@
+import { catalogue, networks, partnerEnabled } from "../lib/vtung.js";
 import crypto from "node:crypto";
 import { admin, bad } from "../lib/db.js";
 import { placeOrder } from "../lib/orders.js";
@@ -11,7 +12,10 @@ export default async function handler(req, res) {
   if (req.method === "GET" && p === "wallet") return res.json({ balance: +u.balance });
   if (req.method === "GET" && p === "plans") {
     const { data } = await admin.from("plans").select("grp,name,price").eq("active", true).order("id");
-    return res.json({ plans: data });
+    if (!partnerEnabled()) return res.json({ plans: data });
+    const groups = Object.keys(networks);
+    const dynamic = await Promise.all(groups.map(async grp => (await catalogue(grp)).map(p => ({ grp, name:p.name, price:p.price }))));
+    return res.json({ plans: [...(data || []).filter(p => !groups.includes(p.grp)), ...dynamic.flat()] });
   }
   if (req.method === "GET" && p.startsWith("orders/")) {
     const { data } = await admin.from("orders").select("ref,status,network,plan,target,amount,token,created_at").eq("ref", p.slice(7)).eq("user_id", u.id).maybeSingle();
@@ -19,7 +23,7 @@ export default async function handler(req, res) {
   }
   if (req.method === "POST" && p === "data/bulk") { // up to 50 numbers in one call
     const L = Array.isArray(req.body && req.body.orders) ? req.body.orders.slice(0, 50) : [], results = [];
-    for (const b of L) { try { const r = await placeOrder(u, { svc: "data", net: b.network, plan: b.plan, phone: b.phone }, { bulk: true }); results.push({ phone: b.phone, ok: true, ref: r.ref }); }
+    for (const b of L) { try { const r = await placeOrder(u, { svc: "data", net: b.network, plan: b.plan, phone: b.phone }, { bulk: true }); results.push({ phone: b.phone, ok: r.status !== "failed", ref: r.ref, status: r.status || "delivered", error: r.status === "failed" ? r.out : undefined }); }
       catch (e) { results.push({ phone: b.phone, ok: false, error: e.message }); } }
     return res.json({ results });
   }
