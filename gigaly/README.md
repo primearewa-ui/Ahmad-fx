@@ -12,11 +12,11 @@ missions, badges), referral bonus, **reseller account** (pay less), tools (plann
 rich home page, Help/FAQ, theme and wallpaper remembered, installable on a phone.
 **Mini phone** (16 apps) that runs the whole shop.
 **Admin (tabs):** Overview, Users (search, credit, debit, suspend, reset PIN), Orders (search, CSV), Prices (edit prices, **supplier codes, add plans**),
-Notices, Settings (support numbers, referral and points rewards, **reseller discount and fee**, pause services). Everything is logged in `admin_log`.
+Notices, Settings (Telegram support, developer contact, referral and points rewards, **reseller discount and fee**, pause services). Everything is logged in `admin_log`.
 **Resellers/API:** keys and `/v1/...` endpoints, including bulk data.
 
 ```
-public/      the website (index.html), prod.js (connects it to the server), logos/, icons, manifest
+public/      the website (index.html), prod.js (connects it to the server), service worker, logos/, icons, manifest
 api/         state, purchase, topup, paystack-webhook, me, admin, key, v1, cron, config
 lib/         order logic, PIN, rewards, email (mail.js), supplier adapter (vtu.js), Paystack check
 supabase/    schema.sql (new project), update.sql (project you already set up)
@@ -71,6 +71,9 @@ Set the discount to 0 to switch it off. Airtime and electricity are not discount
 ## Bank-transfer funding
 Paystack must enable **Dedicated Virtual Accounts** on your business account (ask Paystack). Until then, customers fund by card,
 and "Get my account number" shows a friendly message. I could not test this against Paystack from here, so check the response on first use.
+Paystack card and dedicated-account transfers are verified server-side; dedicated-account transfers can credit automatically when enabled.
+Manual OPay deposits require the customer to submit the exact amount and transaction reference, then an admin must verify and approve them.
+Customers can open **More > Install app** to install Gigaly where their browser supports it; on iPhone, use Share > Add to Home Screen.
 
 ## Test before you launch (30 minutes)
 - [ ] Sign up, create PIN, top up (card, and bank transfer if enabled), balance rises

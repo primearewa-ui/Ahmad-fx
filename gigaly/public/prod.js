@@ -1,8 +1,24 @@
 // Connects the storefront (index.html) to the real backend. Runs after the page script.
 try { const q = new URLSearchParams(location.search).get("ref"); if (q) localStorage.setItem("gigaly-ref", q.slice(0, 12)); } catch (e) {}
 (async () => {
-  const cfg = await fetch("/api/config").then(r => r.json());
-  const sb = supabase.createClient(cfg.url, cfg.anon);
+  let cfg, sb;
+  try {
+    const r = await fetch("/api/config");
+    if (!r.ok) throw new Error("Could not load site settings.");
+    cfg = await r.json();
+    sb = supabase.createClient(cfg.url, cfg.anon);
+  } catch (e) {
+    document.body.classList.remove("auth-loading");
+    toast("Could not connect to Gigaly. Check your connection and refresh.");
+    return;
+  }
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/service-worker.js").catch(e => console.warn("App install support unavailable.", e));
+  let installPrompt = null;
+  window.addEventListener("beforeinstallprompt", e => {
+    e.preventDefault();
+    installPrompt = e;
+  });
+  window.addEventListener("appinstalled", () => { installPrompt = null; toast("Gigaly was installed."); });
   let token = null, busy = false;
   const api = async (p, b) => {
     const r = await fetch("/api/" + p, { method: b ? "POST" : "GET",
@@ -14,7 +30,8 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
   const load = async () => {
     const requestToken = token;
     try { const j = await api("state"); if (requestToken !== token) return; S.user = j.user; S.orders = j.orders; S.users = j.users; S.funds = j.funds; S.sched = j.sched || []; S.opay = j.opay || null; S.rm = j.rm !== false;
-      S.plans = Object.assign({}, S.plans, j.plans); S.notices = j.notices; S.cfg = Object.assign({}, S.cfg, j.cfg); } catch (e) {}
+      S.plans = Object.assign({}, S.plans, j.plans); S.notices = j.notices; S.cfg = Object.assign({}, S.cfg, j.cfg); }
+    catch (e) { if (requestToken === token) { say("Could not refresh your account. Check your connection and try again."); toast("Could not refresh your account. Check your connection and try again."); } }
     render();
   };
   const fail = e => { say(e.message); render(); };
@@ -73,12 +90,36 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
       `<div class="note"><b>${esc(s.label)}</b><br><small>Every ${s.days} days · next ${esc(s.next)}${s.last ? " · last: " + esc(s.last) : ""}</small><div class="row" style="margin:6px 0 0"><button class="pill glass" data-act="scdel" data-v="${s.id}">Stop</button></div></div>`).join("") : "<p class='sub'>No auto-buys yet.</p>"}`; };
 
   const H = {
+    async install() {
+      V.open = "";
+      render();
+      if (installPrompt) {
+        await installPrompt.prompt();
+        const { outcome } = await installPrompt.userChoice;
+        installPrompt = null;
+        if (outcome === "accepted") toast("Gigaly is installing.");
+        else toast("You can install Gigaly later from your browser menu.");
+      } else if (/iphone|ipad|ipod/i.test(navigator.userAgent)) {
+        toast("Tap Share, then choose Add to Home Screen.");
+      } else {
+        toast("Open your browser menu and choose Install app or Add to Home screen.");
+      }
+    },
+    opayAmount(v, button) {
+      if (V.opayStep === "transfer") { V.opayStep = ""; render(); return; }
+      const raw = button.closest("[data-opay-form]").querySelector("[name=amount]").value.trim();
+      const amount = Number(raw);
+      if (!/^\d{1,6}(\.\d{1,2})?$/.test(raw) || amount < 100 || amount > 500000) return toast("Enter an amount from ₦100 to ₦500,000.");
+      V.opayAmount = raw;
+      V.opayStep = "transfer";
+      render();
+    },
     async opaySubmit(v, button) {
       const form = button.closest("[data-opay-form]");
       try {
-        await api("opay", { action: "submit", amount: form.querySelector("[name=amount]").value, reference: form.querySelector("[name=reference]").value });
-        form.querySelector("[name=amount]").value = "";
-        form.querySelector("[name=reference]").value = "";
+        await api("opay", { action: "submit", amount: V.opayAmount, reference: form.querySelector("[name=reference]").value });
+        V.opayStep = "";
+        V.opayAmount = "";
         toast("Deposit submitted for review.");
         await load();
       } catch (e) { toast(e.message); }
@@ -179,24 +220,23 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
     const { account, history = [] } = S.opay || {};
     if (!account && !history.length) return S.cfg.paystack ? "" : '<p class="sub">Wallet funding is currently unavailable.</p>';
     return `<div class="note deposit-method" data-opay-form><h3><i>${ico("phone",18)}</i> OPay transfer</h3>
-      ${account ? `<p>Send your transfer to <b>${esc(account.name)}</b> at <b>OPay</b>.</p><p style="margin:10px 0 0"><code>${esc(account.number)}</code> <button class="pill glass" data-act="copy" data-v="${esc(account.number)}">Copy account number</button></p>
-      <p class="sub">After paying, enter the exact amount and the OPay transaction reference. Your wallet is credited after we confirm the transfer.</p>
-      <label for="${prefix}opay-amount">Amount sent (₦)</label><input id="${prefix}opay-amount" name="amount" inputmode="decimal" autocomplete="off" maxlength="9">
-      <label for="${prefix}opay-ref">OPay transaction reference</label><input id="${prefix}opay-ref" name="reference" autocomplete="off" maxlength="100">
-      <div class="row"><button class="pill acc" data-act="opaySubmit">Submit deposit</button></div>` : ""}
+      ${account ? V.opayStep === "transfer" ? `<p>Send <b>${esc(depositMoney(V.opayAmount))}</b> to this OPay account. Your wallet is credited after we verify the transfer.</p><p style="margin:10px 0 0"><b>${esc(account.name)}</b><br><code>${esc(account.number)}</code></p><div class="row"><button class="pill glass" data-act="copy" data-v="${esc(account.number)}">Copy account number</button><button class="pill glass" data-act="opayAmount">Change amount</button></div>
+      <label for="${prefix}opay-ref">Your OPay transaction reference</label><input id="${prefix}opay-ref" name="reference" autocomplete="off" maxlength="100">
+      <p class="sub">After sending the transfer, enter its reference and submit it for admin verification.</p><div class="row"><button class="pill acc" data-act="opaySubmit">Payment sent — submit for review</button></div>` : `<p>Enter the amount you want to send. We’ll show the OPay account before you transfer.</p><label for="${prefix}opay-amount">Amount to send (₦100 to ₦500,000)</label><input id="${prefix}opay-amount" name="amount" inputmode="decimal" autocomplete="off" maxlength="9" value="${esc(V.opayAmount || "")}"><div class="row"><button class="pill acc" data-act="opayAmount">Continue to account details</button></div>` : ""}
       ${history.length ? `<h3>Recent OPay deposits</h3>${history.map(d => `<p><b>${depositMoney(d.amount)}</b> · ${esc({pending:"Pending review",approved:"Approved",rejected:"Rejected"}[d.status])}<br><small>${esc(d.transfer_ref)} · ${esc(depositDate(d.created_at))}</small></p>`).join("")}<button class="pill glass" data-act="opayRefresh">Refresh status</button>` : ""}</div>`;
   };
   AT.push(["opay", "OPay deposits"]);
   const adminPage = PAGES.admin;
   PAGES.admin = () => {
     const h = adminPage();
-    if (S.user?.role !== "admin" || V.at !== "opay") return h;
     const { queue = [], queueError } = S.opay || {};
+    const withPending = queue.length ? h.replace(">OPay deposits</button>", `>OPay deposits (${queue.length})</button>`) : h;
+    if (S.user?.role !== "admin" || V.at !== "opay") return withPending;
     const rows = queue.map(d => `<tr><td>${esc(d.profiles?.email || "")}</td><td>${depositMoney(d.amount)}</td><td><code>${esc(d.transfer_ref)}</code><br><small>${esc(depositDate(d.created_at))}</small></td><td>
       <input name="verifiedRef" aria-label="Reference verified in OPay" placeholder="Reference verified in OPay" maxlength="100">
       <button class="pill acc" data-act="opayReview" data-v="${esc(d.id)}|approved">Approve</button>
       <button class="pill glass" data-act="opayReview" data-v="${esc(d.id)}|rejected">Reject</button></td></tr>`).join("");
-    return h.slice(0,-6) + `<p class="sub">Open OPay and match the exact amount and transaction reference to a completed incoming transfer before approving.</p>
+    return withPending.slice(0,-6) + `<p class="sub">Open OPay and match the exact amount and transaction reference to a completed incoming transfer before approving.</p>
       <div class="row"><button class="pill glass" data-act="opayRefresh">Refresh deposits</button></div>
       ${queueError ? '<p>Could not load OPay deposits. Check that the deposit migration has been applied.</p>' : rows ? '<div class="scroll glass"><table><tr><th>Customer</th><th>Amount</th><th>Claimed transaction</th><th>Review</th></tr>' + rows + '</table></div>' : '<p>No pending deposits.</p>'}</div>`;
   };
@@ -217,6 +257,7 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
   sb.auth.onAuthStateChange((ev, s) => { const nextToken = s ? s.access_token : null; if (token !== nextToken) S.opay = null; token = nextToken; if (ev === "PASSWORD_RECOVERY") newPw();
     setTimeout(async () => {
       await load();
+      document.body.classList.remove("auth-loading");
       const ref = new URLSearchParams(location.search).get("reference");
       if (s && ref) {
         try { const r = await api("topup", { reference: ref }); toast(r.ok ? "Payment received. Your wallet has been updated." : "We could not confirm that payment yet. If you were charged, contact support."); } catch (e) {}
