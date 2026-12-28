@@ -4,11 +4,18 @@ export const networks = { MTN: "mtn", Airtel: "airtel", Glo: "glo", "9mobile": "
 const sandbox = "https://sandbox.vtu.ng/v1";
 export const partnerEnabled = () => process.env.VTU_MODE === "sandbox" || !!process.env.VTU_SECRET_KEY || /^https:\/\/(?:sandbox|api)\.vtu\.ng\//.test(process.env.VTU_BASE_URL || "");
 export const isLive = () => process.env.VTU_MODE === "live";
+function configurationIssues() {
+  const issues = [], base = isLive() ? "https://api.vtu.ng/v1" : sandbox;
+  if (process.env.VTU_BASE_URL?.replace(/\/$/, "") !== base) issues.push("VTU_BASE_URL");
+  if (!process.env.VTU_SECRET_KEY?.startsWith(isLive() ? "vtu_sk_live_" : "vtu_sk_test_")) issues.push("VTU_SECRET_KEY");
+  if (!process.env.VTU_WEBHOOK_SECRET) issues.push("VTU_WEBHOOK_SECRET");
+  if (isLive() && process.env.VTU_LIVE_AUTHORIZED !== "true") issues.push("VTU_LIVE_AUTHORIZED");
+  return issues;
+}
 export function partnerSettings() {
   const key = process.env.VTU_SECRET_KEY;
   const base = isLive() ? "https://api.vtu.ng/v1" : sandbox;
-  if (process.env.VTU_BASE_URL?.replace(/\/$/, "") !== base || !key?.startsWith(isLive() ? "vtu_sk_live_" : "vtu_sk_test_") ||
-      !process.env.VTU_WEBHOOK_SECRET || (isLive() && process.env.VTU_LIVE_AUTHORIZED !== "true"))
+  if (configurationIssues().length)
     throw new Error("VTU.ng is not configured for this environment.");
   return { base, key };
 }
@@ -38,9 +45,22 @@ export async function catalogue(group) {
   if (existing && existing.until > Date.now()) return existing.promise;
   const entry = { until: Infinity };
   entry.promise = (async () => {
+    let diagnostic = { reason: "request_failed" };
     try {
+      const issues = configurationIssues();
+      if (issues.length) {
+        diagnostic = { reason: "configuration", fields: issues };
+        throw new Error();
+      }
       const {status, body} = await request("/bills/data-plans?network=" + networks[group]);
-      if (status !== 200 || !Array.isArray(body?.data)) throw new Error();
+      if (status !== 200) {
+        diagnostic = { reason: "provider_http", status };
+        throw new Error();
+      }
+      if (!Array.isArray(body?.data)) {
+        diagnostic = { reason: "invalid_response" };
+        throw new Error();
+      }
       const seen = new Set();
       const plans = [];
       for (const p of body.data) {
@@ -51,10 +71,15 @@ export async function catalogue(group) {
         seen.add(p.variation_code);
         plans.push({ name, code: p.variation_code, price: p.amount, validity: name.match(/\b\d+\s*(?:days?|hrs?|hours?|weeks?|months?)\b/i)?.[0] || "See bundle" });
       }
+      if (body.data.length && !plans.length)
+        console.warn("VTU catalogue unavailable", JSON.stringify({ network: group, reason: "invalid_plans" }));
+      else if (!body.data.length)
+        console.warn("VTU catalogue unavailable", JSON.stringify({ network: group, reason: "empty_catalogue" }));
       const counts = new Map();
       for (const p of plans) counts.set(p.name, (counts.get(p.name) || 0) + 1);
       return plans.map(p => counts.get(p.name) > 1 ? { ...p, name: p.name + " (" + p.code + ")" } : p);
     } catch {
+      console.warn("VTU catalogue unavailable", JSON.stringify({ network: group, ...diagnostic }));
       entry.until = Date.now() + 30000;
       return [];
     } finally { if (entry.until === Infinity) entry.until = Date.now() + 5 * 60000; }
