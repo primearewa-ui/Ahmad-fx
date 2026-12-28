@@ -10,6 +10,14 @@ export default async function handler(req, res) {
   const b = req.body || {}, now = Date.now();
   try {
     switch (b.action) {
+      case "profileUpdate": {
+        if (typeof b.name !== "string") E("Enter a name between 2 and 60 characters.");
+        const name = b.name.trim();
+        if (name.length < 2 || name.length > 60 || /[\u0000-\u001f\u007f]/.test(name)) E("Enter a name between 2 and 60 characters.");
+        const { error } = await admin.from("profiles").update({ name }).eq("id", u.id);
+        if (error) E("Could not save your name. Please try again.");
+        return res.json({ ok: true, name });
+      }
       case "pinSet":
         if (u.pin_hash) await checkPin(u, b.current);
         await admin.from("profiles").update({ pin_hash: makePin(b.pin), pin_tries: 0, pin_locked_until: null }).eq("id", u.id);

@@ -64,6 +64,8 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
     if (p.buf.length === 4) setTimeout(() => { if (V.pn === p) { window.pinDone(); render(); } }, 170); };
   window.pinDone = async () => {
     const p = V.pn, b = p.buf; p.buf = ""; p.busy = true;
+    const showProcessing = p.flow === "pay" && (p.step === "enter" || (p.step === "confirm" && b === p.first));
+    if (showProcessing) { V.processing = true; render(); }
     try {
       if (p.step === "enter") {
         if (p.flow === "pay") await (p.act === "bulk" ? doBulk(b) : p.act === "rcard" ? doRcard(b) : doBuy(b));
@@ -77,7 +79,7 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
       if (e.code === "pin") { p.msg = e.message; p.step = me() && me().pin ? "enter" : "new"; p.pin = ""; }
       else { V.pn = null; say(e.message); toast(e.message); }
     }
-    p.busy = false; render();
+    V.processing = false; p.busy = false; render();
   };
 
   // ---- Rewards (the server decides everything) ----
@@ -90,6 +92,13 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
       `<div class="note"><b>${esc(s.label)}</b><br><small>Every ${s.days} days · next ${esc(s.next)}${s.last ? " · last: " + esc(s.last) : ""}</small><div class="row" style="margin:6px 0 0"><button class="pill glass" data-act="scdel" data-v="${s.id}">Stop</button></div></div>`).join("") : "<p class='sub'>No auto-buys yet.</p>"}`; };
 
   const H = {
+    async profileSave() {
+      const name = g("profile-name");
+      if (name.length < 2 || name.length > 60) return toast("Enter a name between 2 and 60 characters.");
+      await api("me", { action: "profileUpdate", name });
+      toast("Your name was updated.");
+      await load();
+    },
     async install() {
       V.open = "";
       render();
@@ -244,7 +253,7 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
     const methods = opayCard("wallet-") + dvaCard();
     return h.replace("Add money, then buy data from your balance.</p>", 'Add money, then buy data from your balance.</p><section class="card glass scrp" style="margin:12px 0"><h3 class="sech">More ways to add money</h3><p class="sub" style="font-size:13px">Choose the transfer option that works for you.</p><div class="deposit-methods">' + methods + '</div><div class="deposit-secure">' + ico("lock",16) + '<span>Never share your payment PIN or password. OPay deposits are credited after manual confirmation.</span></div></section>'); };
   const s1 = SCR.wal; SCR.wal = c => !S.user ? s1(c) : S.cfg.paystack ? s1(c) + (V.ts ? "" : opayCard("phone-") + dvaCard()) :
-    `<h3>Wallet</h3><p>Balance: ${N(me().balance)}</p>` + opayCard("phone-");
+    `<h3>Wallet</h3><p>Balance: ${balanceText(me().balance)}</p>` + opayCard("phone-");
   const newPw = () => { const d = document.createElement("div"); d.className = "rcw";
     d.innerHTML = '<div class="rcp"><h3>Choose a new password</h3><label for="np">New password</label><input id="np" type="password" autocomplete="new-password"><div class="msg" id="npm"></div><div class="row"><button class="pill acc" id="nps">Save password</button></div></div>';
     document.body.appendChild(d);
