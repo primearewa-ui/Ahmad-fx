@@ -51,7 +51,7 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
   };
   const load = async () => {
     const requestToken = token;
-    try { const j = await api("state"); if (requestToken !== token) return; S.user = j.user; S.orders = j.orders; S.users = j.users; S.funds = j.funds; S.sched = j.sched || []; S.opay = j.opay || null; S.monnify = j.monnify || null; S.rm = j.rm !== false;
+    try { const j = await api("state"); if (requestToken !== token) return; S.user = j.user; S.ahmad = j.ahmad; S.orders = j.orders; S.users = j.users; S.funds = j.funds; S.sched = j.sched || []; S.opay = j.opay || null; S.monnify = j.monnify || null; S.rm = j.rm !== false;
       const selected = S.plans[V.net]?.[V.pi]?.[0];
       S.plans = Object.assign({}, S.plans, j.plans);
       if (j.cfg?.vtuCatalogue && V.svc === "data") V.pi = Math.max(0,S.plans[V.net].findIndex(p=>p[0]===selected)); S.notices = j.notices; S.cfg = Object.assign({}, S.cfg, j.cfg); }
@@ -175,6 +175,19 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
         : result.state === "PENDING" ? "Payment pending. Check again later without paying again." : "Payment status: " + result.state);
     } catch (e) { toast(e.message); }
   };
+  const chat = {turns:[], draft:"", busy:false, status:""};
+  PAGES.ask = gated(() => {
+    if (!S.ahmad?.chat) return MT("Ask Ahmad", '<p>Chat is currently unavailable.</p>');
+    return MT("Ask Ahmad", `<p>Ask a general question or get help finding something in Gigaly.
+      ${S.ahmad.buy ? '<a href="#ahmad">Buy with Agent</a>' : ""}</p>
+      <p class="sub">Messages are sent to Codex Relay. Leave out PINs, passwords and personal details. Check important answers.</p>
+      <div class="ahmad-thread" aria-label="Conversation">${chat.turns.map(turn=>`<div class="note ahmad-turn"><b>${turn.role==="user"?"You":"Ahmad"}</b><p>${esc(turn.content)}</p></div>`).join("")}</div>
+      <label for="ask-ahmad">Your question</label>
+      <textarea id="ask-ahmad" maxlength="1000" rows="3" ${chat.busy?"readonly":""} placeholder="What would you like to know?">${esc(chat.draft)}</textarea>
+      <div class="row"><button class="pill acc" data-act="askAhmad" ${chat.busy?"disabled":""}>Send</button>
+      ${chat.turns.length ? `<button class="pill glass" data-act="clearAhmad" ${chat.busy?"disabled":""}>New chat</button>` : ""}</div>
+      <p class="sub" role="status">${esc(chat.status)}</p>`);
+  });
   const ahmadPlans = r => (S.plans[r.network] || []).map((plan, i) => ({plan, i})).filter(({plan}) => {
     if (!r.size) return true;
     const m = String(plan[0]).match(/(\d+(?:\.\d+)?)\s*(gb|mb)\b/i);
@@ -183,10 +196,11 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
     return Math.abs(mb - r.size.value * (r.size.unit === "GB" ? 1024 : 1)) < 0.01;
   });
   PAGES.ahmad = gated(() => {
-    if (S.user.role !== "admin") return MT("Buy with Agent · Ahmad", '<p>Ahmad is being tested. Please use Buy data or Buy airtime.</p>');
+    if (!S.ahmad?.buy) return MT("Buy with Agent · Ahmad", '<p>This purchase pilot is available in the admin sandbox. You can still use Buy data or Buy airtime.</p>');
     const r = V.ahmadResult;
     const choices = r?.service === "data" ? ahmadPlans(r) : [];
-    return MT("Buy with Agent · Ahmad", `<p>Tell Ahmad what you want to buy. For example: “Buy 2GB MTN for 08012345678”.</p>
+    return MT("Buy with Agent · Ahmad", `<p>Tell Ahmad what you want to buy. For example: “Buy 2GB MTN for 08012345678”.
+      <a href="#ask">Ask a general question</a></p>
       <p class="sub">Sandbox test for the admin. Never type your PIN or password here.</p>
       <label for="ahmad-message">Your request</label><textarea id="ahmad-message" maxlength="300" rows="3" placeholder="Buy 2GB MTN for 080...">${esc(V.ahmadMessage || "")}</textarea>
       <div class="row"><button class="pill acc" data-act="ahmadAsk" ${V.ahmadBusy ? "disabled" : ""}>Ask Ahmad</button></div>
@@ -197,8 +211,23 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
         `<p>Choose a current bundle to review its price.</p>${choices.length ? choices.map(({plan,i})=>`<button class="pill glass" data-act="ahmadPlan" data-v="${i}">${esc(plan[0])} · ${N(plan[1])} · ${esc(plan[2]||"")}</button> `).join("") : '<p>No matching bundles found. Try a different request.</p>'}`}</div>` : ""}`);
   });
   const ahmadHome = PAGES.buy;
-  PAGES.buy = () => ahmadHome().replace('<h3 class="sech">Services</h3>', '<div class="row"><a class="pill acc" href="#ahmad">Buy with Agent</a></div><h3 class="sech">Services</h3>');
+  PAGES.buy = () => ahmadHome().replace('<h3 class="sech">Services</h3>', `${S.ahmad?.chat || S.ahmad?.buy ? `<div class="row">${S.ahmad.chat?'<a class="pill acc" href="#ask">Ask Ahmad</a>':""}${S.ahmad.buy?'<a class="pill glass" href="#ahmad">Buy with Agent</a>':""}</div>` : ""}<h3 class="sech">Services</h3>`);
   const H = {
+    async askAhmad() {
+      if (!S.ahmad?.chat) return;
+      chat.draft = $("ask-ahmad")?.value.trim() || "";
+      if (!chat.draft) { chat.status = "Enter a question first."; render(); return; }
+      const requestToken = token, question = {role:"user", content:chat.draft};
+      chat.busy = true; chat.status = "Ahmad is preparing an answer…"; render();
+      try {
+        const {answer} = await api("me", {action:"ahmadChat", messages:[...chat.turns.slice(-4),question]});
+        if (requestToken !== token) return;
+        chat.turns = [...chat.turns,question,{role:"assistant",content:answer}].slice(-10);
+        chat.draft = ""; chat.status = "Answer ready.";
+      } catch (e) { if (requestToken === token) chat.status = e.message; }
+      finally { if (requestToken === token) { chat.busy = false; render(); } }
+    },
+    clearAhmad() { Object.assign(chat,{turns:[],draft:"",status:""}); render(); },
     async ahmadAsk() {
       V.ahmadMessage = $("ahmad-message")?.value.trim() || "";
       V.ahmadResult = null; V.ahmadBusy = true; V.ahmadStatus = "Ahmad is checking your request…"; render();
@@ -452,7 +481,7 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
         (!document.activeElement || !["INPUT","TEXTAREA","SELECT"].includes(document.activeElement.tagName)) &&
         (S.cfg.vtuCatalogue && ["buy","data","wallet","activity"].includes(V.r))) void load();
   }, 60000);
-  sb.auth.onAuthStateChange((ev, s) => { const nextToken = s ? s.access_token : null; if (token !== nextToken) { S.opay = null; S.monnify = null; V.ahmadResult = null; V.ahmadMessage = ""; V.ahmadStatus = ""; V.ahmadBusy = false; } token = nextToken; if (ev === "PASSWORD_RECOVERY") newPw();
+  sb.auth.onAuthStateChange((ev, s) => { const nextToken = s ? s.access_token : null; if (token !== nextToken) { S.opay = null; S.monnify = null; S.ahmad = null; Object.assign(chat,{turns:[],draft:"",busy:false,status:""}); V.ahmadResult = null; V.ahmadMessage = ""; V.ahmadStatus = ""; V.ahmadBusy = false; } token = nextToken; if (ev === "PASSWORD_RECOVERY") newPw();
     setTimeout(async () => {
       await load();
       document.body.classList.remove("auth-loading");

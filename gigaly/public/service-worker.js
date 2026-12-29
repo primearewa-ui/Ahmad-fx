@@ -1,5 +1,7 @@
-const CACHE = "gigaly-shell-v3";
-const SHELL = ["/", "/manifest.webmanifest", "/prod.js", "/brand/gigaly-mark.svg", "/brand/gigaly-192.png", "/brand/gigaly-512.png", "/brand/gigaly-maskable-512.png", "/brand/gigaly-apple-180.png"];
+const CACHE = "gigaly-shell-v4";
+const LOGOS = new Set(["/brand/gigaly-mark.svg", "/brand/gigaly-192.png", "/brand/gigaly-512.png", "/brand/gigaly-maskable-512.png",
+  "/brand/gigaly-apple-180.png", "/logos/mtn.png", "/logos/airtel.png", "/logos/glo.jpeg", "/logos/9mobile.jpeg"]);
+const SHELL = ["/", "/manifest.webmanifest", "/prod.js", ...LOGOS];
 
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -12,6 +14,11 @@ self.addEventListener("activate", event => {
 self.addEventListener("fetch", event => {
   const request = event.request, url = new URL(request.url);
   if (request.method !== "GET" || url.origin !== self.location.origin || url.pathname.startsWith("/api/") || url.pathname.startsWith("/v1/")) return;
+  if (!url.search && LOGOS.has(url.pathname)) {
+    event.respondWith(caches.open(CACHE).then(cache => cache.match(request)).catch(() => null)
+      .then(cached => cached || fetch(request)));
+    return;
+  }
   event.respondWith(fetch(request).then(response => {
     if (response.ok) {
       const key = request.mode === "navigate" ? new Request("/") : request;

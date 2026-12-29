@@ -10,9 +10,14 @@
 <meta name="theme-color" content="#0c1c33">
 <meta property="og:title" content="Gigaly – Data, airtime, bills and exam pins"><meta property="og:description" content="One wallet for data, airtime, exam pins, electricity, cable TV and recharge cards."><meta property="og:type" content="website">
 <link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="/brand/gigaly-192.png">
 <link rel="icon" type="image/svg+xml" href="/brand/gigaly-mark.svg">
 <link rel="apple-touch-icon" href="/brand/gigaly-apple-180.png">
 <link rel="preload" as="image" href="/brand/gigaly-mark.svg">
+<link rel="preload" as="image" href="/logos/mtn.png">
+<link rel="preload" as="image" href="/logos/airtel.png">
+<link rel="preload" as="image" href="/logos/glo.jpeg">
+<link rel="preload" as="image" href="/logos/9mobile.jpeg">
 <script>if(navigator.standalone===true)document.documentElement.classList.add("installed-ios")</script>
 <script>try{var t=localStorage.getItem("gigaly-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -273,6 +278,7 @@ body.auth-loading #gigaly-launch{display:grid}
   @media(display-mode:standalone){body:not(.auth-loading) #gigaly-launch{display:none}}
 }
 .receipt-heading{display:flex;align-items:center;gap:10px}
+.ahmad-turn{margin-top:10px;overflow-wrap:anywhere}.ahmad-turn p{white-space:pre-wrap}
 .sheet.glass,.pop.glass{background:var(--bg);backdrop-filter:none;-webkit-backdrop-filter:none}
 </style>
 </head>
@@ -739,7 +745,8 @@ Object.assign(IC,{cards:"M3 7h18v10H3zM3 11h18M7 15h4"});
 SV.push(["rcard","Recharge cards"]);SV2.push(["cards","cards","Recharge cards","Print airtime vouchers","#06b6d4,#67e8f9"]);
 const NB2={MTN:["#ffcc00","#111"],Airtel:["#e40000","#fff"],Glo:["#50b848","#fff"],"9mobile":["#00a36c","#fff"]};
 const nbadge=k=>`<i class="nb" style="background:${NB2[k][0]};color:${NB2[k][1]}">${k==="9mobile"?"9":k[0]}</i>`;
-const nlogo=k=>window.GIGALY_LOGOS?`<img class="nimg" src="logos/${k.toLowerCase()}.svg" alt="" width="28" height="28" onerror="if(!this.dataset.t){this.dataset.t='png';this.src='logos/${k.toLowerCase()}.png'}else if(this.dataset.t==='png'){this.dataset.t='jpeg';this.src='logos/${k.toLowerCase()}.jpeg'}else this.outerHTML=nbadge('${k}')">`:nbadge(k);
+const NETWORK_LOGOS={MTN:"/logos/mtn.png",Airtel:"/logos/airtel.png",Glo:"/logos/glo.jpeg","9mobile":"/logos/9mobile.jpeg"};
+const nlogo=k=>window.GIGALY_LOGOS?`<img class="nimg" src="${NETWORK_LOGOS[k]}" alt="" width="28" height="28" onerror="this.outerHTML=nbadge('${k}')">`:nbadge(k);
 const rrect=(g,x,y,w,h,r)=>{g.beginPath();if(g.roundRect)g.roundRect(x,y,w,h,r);else g.rect(x,y,w,h)};
 // Match the standalone SVG at /brand/gigaly-mark.svg for immediate PNG exports.
 function mark(g,x,y,s){
