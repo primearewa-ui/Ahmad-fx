@@ -33,6 +33,13 @@ test("rejects PINs, multiple recipients and ambiguous networks before any reques
   }
 });
 
+test("keeps explicit SME requests distinct from standard data", async () => {
+  const offline = () => assert.fail("SME requests must not call Relay");
+  const draft = await interpretAhmad("buy 3gb for 08012345678 airtel sme", undefined, offline);
+  assert.deepEqual(draft, {service:"data",network:"Airtel",phone:"08012345678",size:{value:3,unit:"GB"},amount:null,bundleType:"SME"});
+  assert.equal((await interpretAhmad("Airtel SME 2", undefined, offline)).bundleType,"SME 2");
+});
+
 test("uses actual local airtime amount and rejects malformed or untrusted responses", async () => {
   const reply = value => async () => Response.json({choices:[{message:{content:value}}]});
   assert.deepEqual(await interpretAhmad("500 airtime for 9mobile 08012345678","fixture",reply('{"service":"airtime"}')),

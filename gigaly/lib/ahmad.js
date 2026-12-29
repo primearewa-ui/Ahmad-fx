@@ -116,6 +116,7 @@ export function prepareAhmadMessage(message) {
   const phones = [...new Set(message.match(phonePattern) || [])];
   if (phones.length > 1) throw new Error("Please provide one recipient number.");
   const withoutPhone = message.replace(phonePattern," ");
+  const bundleType = /\bsme[ -]*2\b/i.test(withoutPhone) ? "SME 2" : /\bsme\b/i.test(withoutPhone) ? "SME" : null;
   const parts = withoutPhone.toLowerCase().match(/9mobile|t2mobile|\d+(?:\.\d+)?|[a-z]+/g) || [];
   const words = parts.filter(x => allowed.has(x)).slice(0,60);
   const mentioned = [...new Set(words.map(x=>networks[x]).filter(Boolean))];
@@ -124,7 +125,7 @@ export function prepareAhmadMessage(message) {
   if (sizes.length > 1) throw new Error("Please request one data bundle at a time.");
   const sizeMatch = sizes[0];
   const numbers = withoutPhone.replace(/9mobile|t2mobile/gi," ").match(/\d+(?:,\d{3})*(?:\.\d+)?/g) || [];
-  return { words: words.join(" "), network: mentioned[0], phone: phones[0] || "",
+  return { words: words.join(" "), network: mentioned[0], phone: phones[0] || "", bundleType,
     size: sizeMatch ? { value: Number(sizeMatch[1]), unit: sizeMatch[2].toUpperCase() } : null,
     amount: !sizeMatch && numbers.length === 1 ? Number(numbers[0].replaceAll(",","")) : null };
 }
@@ -136,11 +137,12 @@ function purchaseDraft(prepared, service) {
     throw new AhmadError(400,"purchase_amount","Please include an airtime amount from ₦50 to ₦50,000.");
   if (prepared.phone && !phoneExact.test(prepared.phone)) throw new AhmadError(400,"purchase_phone","Enter a valid recipient number.");
   return { service, network:prepared.network, phone:prepared.phone, size:service==="data" ? prepared.size : null,
-    amount:service==="airtime" ? prepared.amount : null };
+    amount:service==="airtime" ? prepared.amount : null,
+    ...(service==="data" && prepared.bundleType ? {bundleType:prepared.bundleType} : {}) };
 }
 
 export function localAhmadPurchase(prepared) {
-  const data = prepared.size || /\b(data|bundle|bundles)\b/.test(prepared.words);
+  const data = prepared.size || prepared.bundleType || /\b(data|bundle|bundles)\b/.test(prepared.words);
   const airtime = /\bairtime\b/.test(prepared.words);
   if (data && airtime) throw new AhmadError(400,"purchase_details",chooseService);
   return data || airtime ? purchaseDraft(prepared, data ? "data" : "airtime") : null;
