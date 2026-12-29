@@ -3,7 +3,7 @@ import { catalogue, networks, partnerEnabled } from "../lib/vtung.js";
 import { admin, userFrom } from "../lib/db.js";
 import { opayAccount } from "../lib/opay.js";
 import { lag } from "../lib/rewards.js";
-import { ahmadAccess } from "../lib/ahmad.js";
+import { ahmadAccess, ahmadChatProvider } from "../lib/ahmad.js";
 const hhmm = d => new Date(d).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Lagos" });
 // One call that gives the page everything it may show. Secrets (PIN hash, keys) never leave the server.
 export default async function handler(req, res) {
@@ -19,7 +19,7 @@ export default async function handler(req, res) {
   if (partnerEnabled()) await Promise.all(Object.keys(networks).map(async n => {
     plans[n] = (await catalogue(n)).map(p => [p.name, disc ? Math.round(p.price * (1 - disc / 100)) : p.price, p.validity, ""]);
   }));
-  const out = { plans, user: null, orders: [], users: [], funds: [], sched: [], ahmad: ahmadAccess(u),
+  const out = { plans, user: null, orders: [], users: [], funds: [], sched: [], ahmad: ahmadAccess(u), ahmadProvider: u ? ahmadChatProvider() : null,
     notices: (nt.data || []).map(n => ({ id: n.id, t: n.title, m: n.message, d: new Date(n.created_at).toDateString().slice(0, 10), at: n.created_at })),
     cfg: { vtuCatalogue: partnerEnabled(), paystack: Boolean(process.env.PAYSTACK_SECRET_KEY), wa: c.wa, dev: c.dev, bonus: +c.bonus || 0, ptv: +c.ptv || 0, rdisc: +c.rdisc || 0, rfee: +c.rfee || 0, off: JSON.parse(c.off || "{}") } };
   if (u) {

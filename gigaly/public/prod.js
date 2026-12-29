@@ -51,7 +51,7 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
   };
   const load = async () => {
     const requestToken = token;
-    try { const j = await api("state"); if (requestToken !== token) return; S.user = j.user; S.ahmad = j.ahmad; S.orders = j.orders; S.users = j.users; S.funds = j.funds; S.sched = j.sched || []; S.opay = j.opay || null; S.monnify = j.monnify || null; S.rm = j.rm !== false;
+    try { const j = await api("state"); if (requestToken !== token) return; S.user = j.user; S.ahmad = j.ahmad; S.ahmadProvider = j.ahmadProvider; S.orders = j.orders; S.users = j.users; S.funds = j.funds; S.sched = j.sched || []; S.opay = j.opay || null; S.monnify = j.monnify || null; S.rm = j.rm !== false;
       const selected = S.plans[V.net]?.[V.pi]?.[0];
       S.plans = Object.assign({}, S.plans, j.plans);
       if (j.cfg?.vtuCatalogue && V.svc === "data") V.pi = Math.max(0,S.plans[V.net].findIndex(p=>p[0]===selected)); S.notices = j.notices; S.cfg = Object.assign({}, S.cfg, j.cfg); }
@@ -182,7 +182,7 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
     if (!S.ahmad?.chat) return MT("Ask Ahmad", '<p>Chat is currently unavailable.</p>');
     return MT("Ask Ahmad", `<p>Ask a general question or get help finding something in Gigaly.
       ${S.ahmad.buy ? '<a href="#ahmad">Buy with Agent</a>' : ""}</p>
-      <p class="sub">General questions go to Codex Relay. Leave out PINs, passwords and personal details. Check important answers.</p>
+      <p class="sub">General questions go to ${S.ahmadProvider === "gemini" ? "Google Gemini" : "Codex Relay"}.${S.ahmadProvider === "gemini" ? " Google may use free-tier content to improve its products." : ""} Leave out PINs, passwords and personal details. Check important answers.</p>
       <div class="ahmad-thread" aria-label="Conversation">${chat.turns.map(turn=>`<div class="note ahmad-turn"><b>${turn.role==="user"?"You":"Ahmad"}</b><p>${esc(turn.content)}</p>${turn.links?.length ? `<div class="row">${turn.links.map(id=>`<a class="pill acc" href="#${id}">${ahmadLinks.get(id)}</a>`).join("")}</div>` : ""}</div>`).join("")}</div>
       <label for="ask-ahmad">Your question</label>
       <textarea id="ask-ahmad" maxlength="1000" rows="3" ${chat.busy?"readonly":""} placeholder="What would you like to know?">${esc(chat.draft)}</textarea>
@@ -495,7 +495,7 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
         (!document.activeElement || !["INPUT","TEXTAREA","SELECT"].includes(document.activeElement.tagName)) &&
         (S.cfg.vtuCatalogue && ["buy","data","wallet","activity"].includes(V.r))) void load();
   }, 60000);
-  sb.auth.onAuthStateChange((ev, s) => { const nextToken = s ? s.access_token : null; if (token !== nextToken) { S.opay = null; S.monnify = null; S.ahmad = null; Object.assign(chat,{turns:[],draft:"",busy:false,status:""}); V.ahmadResult = null; V.ahmadMessage = ""; V.ahmadStatus = ""; V.ahmadBusy = false; } token = nextToken; if (ev === "PASSWORD_RECOVERY") newPw();
+  sb.auth.onAuthStateChange((ev, s) => { const nextToken = s ? s.access_token : null; if (token !== nextToken) { S.opay = null; S.monnify = null; S.ahmad = null; S.ahmadProvider = null; Object.assign(chat,{turns:[],draft:"",busy:false,status:""}); V.ahmadResult = null; V.ahmadMessage = ""; V.ahmadStatus = ""; V.ahmadBusy = false; } token = nextToken; if (ev === "PASSWORD_RECOVERY") newPw();
     setTimeout(async () => {
       await load();
       document.body.classList.remove("auth-loading");
