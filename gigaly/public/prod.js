@@ -175,7 +175,54 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
         : result.state === "PENDING" ? "Payment pending. Check again later without paying again." : "Payment status: " + result.state);
     } catch (e) { toast(e.message); }
   };
+  const ahmadPlans = r => (S.plans[r.network] || []).map((plan, i) => ({plan, i})).filter(({plan}) => {
+    if (!r.size) return true;
+    const m = String(plan[0]).match(/(\d+(?:\.\d+)?)\s*(gb|mb)\b/i);
+    if (!m) return false;
+    const mb = Number(m[1]) * (m[2].toUpperCase() === "GB" ? 1024 : 1);
+    return Math.abs(mb - r.size.value * (r.size.unit === "GB" ? 1024 : 1)) < 0.01;
+  });
+  PAGES.ahmad = gated(() => {
+    if (S.user.role !== "admin") return MT("Buy with Agent · Ahmad", '<p>Ahmad is being tested. Please use Buy data or Buy airtime.</p>');
+    const r = V.ahmadResult;
+    const choices = r?.service === "data" ? ahmadPlans(r) : [];
+    return MT("Buy with Agent · Ahmad", `<p>Tell Ahmad what you want to buy. For example: “Buy 2GB MTN for 08012345678”.</p>
+      <p class="sub">Sandbox test for the admin. Never type your PIN or password here.</p>
+      <label for="ahmad-message">Your request</label><textarea id="ahmad-message" maxlength="300" rows="3" placeholder="Buy 2GB MTN for 080...">${esc(V.ahmadMessage || "")}</textarea>
+      <div class="row"><button class="pill acc" data-act="ahmadAsk" ${V.ahmadBusy ? "disabled" : ""}>Ask Ahmad</button></div>
+      <p role="status" class="sub">${esc(V.ahmadStatus || "")}</p>
+      ${r ? `<div class="note"><b>${esc(r.network)} · ${r.service === "data" ? "Data" : "Airtime"}</b><br>
+        <small>Recipient: ${esc(r.phone || "Enter on the next screen")}</small>
+        ${r.service === "airtime" ? `<p>Amount: ${N(r.amount)}</p><button class="pill acc" data-act="ahmadAirtime">Review airtime</button>` :
+        `<p>Choose a current bundle to review its price.</p>${choices.length ? choices.map(({plan,i})=>`<button class="pill glass" data-act="ahmadPlan" data-v="${i}">${esc(plan[0])} · ${N(plan[1])} · ${esc(plan[2]||"")}</button> `).join("") : '<p>No matching bundles found. Try a different request.</p>'}`}</div>` : ""}`);
+  });
+  const ahmadHome = PAGES.buy;
+  PAGES.buy = () => ahmadHome().replace('<h3 class="sech">Services</h3>', '<div class="row"><a class="pill acc" href="#ahmad">Buy with Agent</a></div><h3 class="sech">Services</h3>');
   const H = {
+    async ahmadAsk() {
+      V.ahmadMessage = $("ahmad-message")?.value.trim() || "";
+      V.ahmadResult = null; V.ahmadBusy = true; V.ahmadStatus = "Ahmad is checking your request…"; render();
+      const requestToken = token;
+      try {
+        const result = await api("me", { action:"ahmad", message:V.ahmadMessage });
+        if (requestToken !== token) return;
+        V.ahmadResult = result;
+        V.ahmadStatus = "Request understood. Review the details before paying.";
+      } catch (e) { if (requestToken === token) V.ahmadStatus = e.message; }
+      finally { if (requestToken === token) { V.ahmadBusy = false; render(); } }
+    },
+    ahmadPlan(v) {
+      const r = V.ahmadResult, index = Number(v);
+      if (!r || r.service !== "data" || !ahmadPlans(r).some(x=>x.i===index)) return;
+      V.svc = "data"; V.net = r.network; V.pi = index; V.dataType = "standard"; V.phone = r.phone; V.done = null;
+      go("data");
+    },
+    ahmadAirtime() {
+      const r = V.ahmadResult;
+      if (!r || r.service !== "airtime") return;
+      V.svc = "airtime"; V.net = r.network; V.amt = r.amount; V.phone = r.phone; V.done = null;
+      go("airtime");
+    },
     async monnifyStart(_, button) {
       const amount = button.closest("[data-monnify]").querySelector("input").value.trim();
       button.disabled = true;
@@ -405,7 +452,7 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
         (!document.activeElement || !["INPUT","TEXTAREA","SELECT"].includes(document.activeElement.tagName)) &&
         (S.cfg.vtuCatalogue && ["buy","data","wallet","activity"].includes(V.r))) void load();
   }, 60000);
-  sb.auth.onAuthStateChange((ev, s) => { const nextToken = s ? s.access_token : null; if (token !== nextToken) { S.opay = null; S.monnify = null; } token = nextToken; if (ev === "PASSWORD_RECOVERY") newPw();
+  sb.auth.onAuthStateChange((ev, s) => { const nextToken = s ? s.access_token : null; if (token !== nextToken) { S.opay = null; S.monnify = null; V.ahmadResult = null; V.ahmadMessage = ""; V.ahmadStatus = ""; V.ahmadBusy = false; } token = nextToken; if (ev === "PASSWORD_RECOVERY") newPw();
     setTimeout(async () => {
       await load();
       document.body.classList.remove("auth-loading");
