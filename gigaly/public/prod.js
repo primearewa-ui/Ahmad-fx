@@ -190,13 +190,17 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
       ${chat.turns.length ? `<button class="pill glass" data-act="clearAhmad" ${chat.busy?"disabled":""}>New chat</button>` : ""}</div>
       <p class="sub" role="status">${esc(chat.status)}</p>`);
   });
-  const ahmadPlans = r => (S.plans[r.network] || []).map((plan, i) => ({plan, i})).filter(({plan}) => {
+  const ahmadPlans = r => r.bundleType ? [] : (S.plans[r.network] || []).map((plan, i) => ({plan, i})).filter(({plan}) => {
     if (!r.size) return true;
     const m = String(plan[0]).match(/(\d+(?:\.\d+)?)\s*(gb|mb)\b/i);
     if (!m) return false;
     const mb = Number(m[1]) * (m[2].toUpperCase() === "GB" ? 1024 : 1);
     return Math.abs(mb - r.size.value * (r.size.unit === "GB" ? 1024 : 1)) < 0.01;
   });
+  const openAhmadData = (r, index) => {
+    V.svc = "data"; V.net = r.network; V.pi = index; V.dataType = "standard"; V.phone = r.phone; V.done = null;
+    go("data");
+  };
   PAGES.ahmad = gated(() => {
     if (!S.ahmad?.buy) return MT("Buy with Agent · Ahmad", '<p>This purchase pilot is available in the admin sandbox. You can still use Buy data or Buy airtime.</p>');
     const r = V.ahmadResult;
@@ -210,7 +214,11 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
       ${r ? `<div class="note"><b>${esc(r.network)} · ${r.service === "data" ? "Data" : "Airtime"}</b><br>
         <small>Recipient: ${esc(r.phone || "Enter on the next screen")}</small>
         ${r.service === "airtime" ? `<p>Amount: ${N(r.amount)}</p><button class="pill acc" data-act="ahmadAirtime">Review airtime</button>` :
-        `<p>Choose a current bundle to review its price.</p>${choices.length ? choices.map(({plan,i})=>`<button class="pill glass" data-act="ahmadPlan" data-v="${i}">${esc(plan[0])} · ${N(plan[1])} · ${esc(plan[2]||"")}</button> `).join("") : '<p>No matching bundles found. Try a different request.</p>'}`}</div>` : ""}`);
+        choices.length ? `<p>Choose a current bundle to review its price.</p>${choices.map(({plan,i})=>`<button class="pill glass" data-act="ahmadPlan" data-v="${i}">${esc(plan[0])} · ${N(plan[1])} · ${esc(plan[2]||"")}</button> `).join("")}` :
+        `<p>${r.bundleType ? `${esc(r.bundleType)} bundles aren’t configured in Gigaly yet.`
+          : (S.plans[r.network] || []).length && r.size ? `No ${esc(r.size.value)} ${esc(r.size.unit)} bundle is listed for ${esc(r.network)} right now.`
+          : `No ${esc(r.network)} bundles are currently listed.`}</p>
+        <button class="pill glass" data-act="ahmadBrowseData">Browse standard ${esc(r.network)} plans</button>`}</div>` : ""}`);
   });
   const ahmadHome = PAGES.buy;
   PAGES.buy = () => ahmadHome().replace('<h3 class="sech">Services</h3>', `${S.ahmad?.chat || S.ahmad?.buy ? `<div class="row">${S.ahmad.chat?'<a class="pill acc" href="#ask">Ask Ahmad</a>':""}${S.ahmad.buy?'<a class="pill glass" href="#ahmad">Buy with Agent</a>':""}</div>` : ""}<h3 class="sech">Services</h3>`);
@@ -239,15 +247,18 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
         const result = await api("me", { action:"ahmad", message:V.ahmadMessage });
         if (requestToken !== token) return;
         V.ahmadResult = result;
-        V.ahmadStatus = "Request understood. Review the details before paying.";
+        V.ahmadStatus = result.service === "data" && !ahmadPlans(result).length ? "" : "Request understood. Review the details before paying.";
       } catch (e) { if (requestToken === token) V.ahmadStatus = e.message; }
       finally { if (requestToken === token) { V.ahmadBusy = false; render(); } }
     },
     ahmadPlan(v) {
       const r = V.ahmadResult, index = Number(v);
       if (!r || r.service !== "data" || !ahmadPlans(r).some(x=>x.i===index)) return;
-      V.svc = "data"; V.net = r.network; V.pi = index; V.dataType = "standard"; V.phone = r.phone; V.done = null;
-      go("data");
+      openAhmadData(r, index);
+    },
+    ahmadBrowseData() {
+      const r = V.ahmadResult;
+      if (r?.service === "data") openAhmadData(r, 0);
     },
     ahmadAirtime() {
       const r = V.ahmadResult;
