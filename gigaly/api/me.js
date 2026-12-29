@@ -2,6 +2,7 @@ import { admin, userFrom, bad } from "../lib/db.js";
 import { checkPin, makePin } from "../lib/pin.js";
 import { findPlan, placeOrder } from "../lib/orders.js";
 import { MS, lag, weekStart } from "../lib/rewards.js";
+import { changePushDevice } from "../lib/push.js";
 const PHONE = /^0[789][01]\d{8}$/, E = m => { throw new Error(m); };
 // Everything a logged-in user does to their own account: PIN, rewards, contacts, auto-buy.
 export default async function handler(req, res) {
@@ -10,6 +11,13 @@ export default async function handler(req, res) {
   const b = req.body || {}, now = Date.now();
   try {
     switch (b.action) {
+      case "pushOn":
+      case "pushOff": {
+        try {
+          const result = await changePushDevice(admin, u, b);
+          return res.status(result.status || 200).json(result);
+        } catch { return bad(res, 503, "Could not update phone notifications. Please try again."); }
+      }
       case "profileUpdate": {
         if (typeof b.name !== "string") E("Enter a name between 2 and 60 characters.");
         const name = b.name.trim();

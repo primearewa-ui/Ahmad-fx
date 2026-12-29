@@ -1,5 +1,6 @@
 import { networks, partnerEnabled } from "../lib/vtung.js";
 import { admin, userFrom, bad } from "../lib/db.js";
+import { adminPush } from "../lib/push.js";
 const id = () => "ADM" + Date.now() + Math.random().toString(36).slice(2, 6);
 export default async function handler(req, res) {
   if (req.method !== "POST") return bad(res, 405, "POST only.");
@@ -9,6 +10,11 @@ export default async function handler(req, res) {
     return bad(res,400,"VTU.ng manages data plans and prices.");
   try {
     switch (b.action) {
+      case "pushStart":
+      case "pushContinue": {
+        const result = await adminPush(admin, u, b);
+        return res.status(result.status || 200).json(result);
+      }
       case "credit": if (!(n > 0)) return bad(res, 400, "Enter an amount."); await admin.rpc("credit_wallet", { uid: b.uid, amt: n, ref: id(), method: "Admin credit" }); break;
       case "debit": {
         if (!(n > 0)) return bad(res, 400, "Enter an amount.");

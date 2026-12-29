@@ -12,7 +12,29 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
     toast("Could not connect to Gigaly. Check your connection and refresh.");
     return;
   }
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/service-worker.js").catch(e => console.warn("App install support unavailable.", e));
+  const registration = "serviceWorker" in navigator
+    ? navigator.serviceWorker.register("/service-worker.js").catch(() => { console.warn("App install support unavailable."); return null; })
+    : Promise.resolve(null);
+  V.pushKey = cfg.pushPublicKey;
+  V.pushInstalled = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  V.pushSupported = "PushManager" in window && "Notification" in window && "serviceWorker" in navigator;
+  const pushRegistration = async () => {
+    const registered = await registration;
+    if (!registered?.pushManager) throw new Error("This device cannot use phone notifications here.");
+    if (!registered.active) throw new Error("Gigaly is finishing setup. Reopen the app and try again.");
+    return registered;
+  };
+  if (V.pushSupported) void pushRegistration().then(async r => {
+    V.pushDevice = Boolean(await r.pushManager.getSubscription());
+    if (V.r === "settings" || V.ph === "set") render();
+  }).catch(() => {});
+  const notificationId = new URLSearchParams(location.search).get("notification");
+  if (notificationId && location.hash === "#notification") {
+    fetch("/api/config?notification=" + encodeURIComponent(notificationId)).then(async r => {
+      if (!r.ok) throw new Error();
+      V.pushDetail = await r.json();
+    }).catch(() => { V.pushDetailStatus = "Could not open this notification."; }).finally(render);
+  }
   let installPrompt = null;
   window.addEventListener("beforeinstallprompt", e => {
     e.preventDefault();
@@ -99,6 +121,52 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
     return `<h3>Auto-buy</h3><p class="sub">Orders that repeat by themselves. Keep enough money in your wallet. After any purchase, tap Repeat weekly or monthly.</p>${l.length ? l.map(s =>
       `<div class="note"><b>${esc(s.label)}</b><br><small>Every ${s.days} days · next ${esc(s.next)}${s.last ? " · last: " + esc(s.last) : ""}</small><div class="row" style="margin:6px 0 0"><button class="pill glass" data-act="scdel" data-v="${s.id}">Stop</button></div></div>`).join("") : "<p class='sub'>No auto-buys yet.</p>"}`; };
 
+  const pushKeyBytes = key => Uint8Array.from(atob(key.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
+  const readPushPhoto = file => new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error("Could not read the photo."));
+    reader.readAsDataURL(file);
+  });
+  let pushSending = false;
+  const sendNotification = async test => {
+    if (pushSending) return;
+    const status = $("push-progress"), title = g("push-title"), body = g("push-body"), file = $("push-photo")?.files[0];
+    if (!status) return;
+    if (!title || !body) { status.textContent = "Enter a title and a message."; return; }
+    if (file && (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 1048576)) {
+      status.textContent = "Choose a JPG, PNG or WebP photo up to 1 MB."; return;
+    }
+    if (!test && !window.confirm("Send this phone notification to all subscribers?")) return;
+    pushSending = true;
+    const totals = { accepted: 0, expired: 0, failed: 0 };
+    const summary = () => `${totals.accepted} accepted by push services · ${totals.expired} expired · ${totals.failed} failed`;
+    const show = message => {
+      V.pushProgress = message;
+      const el = $("push-progress"); if (el) el.textContent = message;
+    };
+    let attempted = false;
+    try {
+      const endpoint = test ? (await (await pushRegistration()).pushManager.getSubscription())?.endpoint : undefined;
+      if (test && !endpoint) throw new Error("Turn on notifications for this device in Settings first.");
+      const photo = file ? await readPushPhoto(file) : undefined;
+      show("Sending… Keep this page open.");
+      attempted = true;
+      let result = await api("admin", { action: "pushStart", title, body, photo, test, endpoint });
+      for (;;) {
+        for (const k of Object.keys(totals)) totals[k] += result[k];
+        if (!result.next) break;
+        show(summary() + " · Sending…");
+        result = await api("admin", { action: "pushContinue", ...result.next });
+      }
+      show(summary());
+      if (!test && totals.accepted > 0 && $("push-progress") === status) {
+        $("push-title").value = ""; $("push-body").value = ""; $("push-photo").value = "";
+      }
+    } catch (e) {
+      show((attempted ? "Send stopped. " : "") + e.message + (attempted ? " Confirmed so far: " + summary() + "." : ""));
+    } finally { pushSending = false; }
+  };
   const H = {
     async profileSave() {
       const name = g("profile-name");
@@ -187,6 +255,28 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
     async post() { const t = g("nt"), m = g("nm2"); if (!t || !m) return fail({ message: "Add a title and a message." });
       await api("admin", { action: "post", t, m }); say("Announcement posted. Users see it in their phone.", 1); await load(); },
     async delnote(v) { await api("admin", { action: "delnote", id: +v }); say(""); await load(); },
+    async pushOn() {
+      if (!V.pushInstalled || !V.pushSupported || !V.pushKey || !S.user) return;
+      if (await Notification.requestPermission() !== "granted") { render(); return; }
+      const r = await pushRegistration(), applicationServerKey = pushKeyBytes(V.pushKey);
+      let existing = await r.pushManager.getSubscription();
+      const savedKey = existing?.options.applicationServerKey;
+      if (existing && savedKey && new Uint8Array(savedKey).join() !== applicationServerKey.join()) {
+        await existing.unsubscribe(); existing = null;
+      }
+      const sub = existing || await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey });
+      try { await api("me", { action: "pushOn", subscription: sub.toJSON() }); }
+      catch (e) { if (!existing) await sub.unsubscribe(); throw e; }
+      V.pushDevice = true; render(); toast("Phone notifications are on.");
+    },
+    async pushOff() {
+      const sub = await (await pushRegistration()).pushManager.getSubscription();
+      if (sub && !await sub.unsubscribe()) throw new Error("Could not turn off phone notifications. Try again.");
+      if (sub && S.user) await api("me", { action: "pushOff", endpoint: sub.endpoint }).catch(() => {});
+      V.pushDevice = false; render(); toast("Phone notifications are off.");
+    },
+    pushTest() { void sendNotification(true); },
+    pushBroadcast() { void sendNotification(false); },
     async savecfg() { await api("admin", { action: "cfg", cfg: cfgIn() }); say("Settings saved.", 1); await load(); },
     async pause(v) { const c = cfgIn(); c.off = JSON.stringify(Object.assign({}, S.cfg.off, { [v]: !S.cfg.off[v] })); await api("admin", { action: "cfg", cfg: c }); say(""); await load(); },
     async aladd() { const pl = S.plans[V.net][V.pi], pr = +V.alp || 0; if (!pl) return toast("Choose an available bundle.");
@@ -214,7 +304,10 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
   document.addEventListener("click", async e => {
     const b = e.target.closest("[data-act]"); if (!b || !H[b.dataset.act]) return;
     e.stopImmediatePropagation(); e.preventDefault(); if (busy) return; busy = true;
-    try { await H[b.dataset.act](b.dataset.v, b); } catch (er) { fail(er); } busy = false;
+    try { await H[b.dataset.act](b.dataset.v, b); } catch (er) {
+      if (["pushOn", "pushOff"].includes(b.dataset.act)) toast(er.message);
+      else fail(er);
+    } finally { busy = false; }
   }, true);
   document.addEventListener("change", async e => {
     const d = e.target.dataset && e.target.dataset.price; if (!d) return; e.stopImmediatePropagation();
