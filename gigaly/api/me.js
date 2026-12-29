@@ -3,7 +3,7 @@ import { checkPin, makePin } from "../lib/pin.js";
 import { findPlan, placeOrder } from "../lib/orders.js";
 import { MS, lag, weekStart } from "../lib/rewards.js";
 import { changePushDevice } from "../lib/push.js";
-import { ahmadAccess, answerAhmad, prepareAhmadChat, prepareAhmadMessage, interpretAhmad } from "../lib/ahmad.js";
+import { AhmadError, ahmadAccess, answerAhmad, prepareAhmadChat, prepareAhmadMessage, localAhmadPurchase, interpretAhmad } from "../lib/ahmad.js";
 const PHONE = /^0[789][01]\d{8}$/, E = m => { throw new Error(m); };
 // Everything a logged-in user does to their own account: PIN, rewards, contacts, auto-buy.
 export default async function handler(req, res) {
@@ -18,18 +18,29 @@ export default async function handler(req, res) {
         const chat = b.action === "ahmadChat";
         if (!ahmadAccess(u)[chat ? "chat" : "buy"])
           return bad(res, 403, chat ? "Chat with Ahmad is unavailable." : "Buy with Agent is available to the admin in the sandbox after setup.");
-        try { if (chat) prepareAhmadChat(b.messages); else prepareAhmadMessage(b.message); }
-        catch (e) { return bad(res, 400, e.message); }
-        const quota = await admin.rpc("reserve_ahmad_request", {uid:u.id});
-        if (quota.error) return bad(res, 503, "Ahmad is unavailable right now.");
-        if (!quota.data) return bad(res, 429, "Ahmad’s daily limit has been reached. Try again after midnight UTC.");
         try {
-          if (chat) return res.json({answer:await answerAhmad(b.messages, process.env.RELAY_API_KEY)});
-          return res.json(await interpretAhmad(b.message, process.env.RELAY_API_KEY));
+          try {
+            if (chat) prepareAhmadChat(b.messages);
+            else {
+              const draft = localAhmadPurchase(prepareAhmadMessage(b.message));
+              if (draft) return res.json(draft);
+              if (!process.env.RELAY_API_KEY) return bad(res, 400, "Please say whether you want data or airtime.");
+            }
+          } catch (e) { return bad(res, 400, e.message); }
+          const quota = await admin.rpc("reserve_ahmad_request", {uid:u.id});
+          if (quota.error) throw new AhmadError(503, "ahmad_usage", "Ahmad’s AI service is unavailable right now. Contact Gigaly support.");
+          if (!quota.data) return bad(res, 429, "Ahmad’s daily AI limit has been reached. Try again after midnight UTC.", "ahmad_daily_limit");
+          const key = process.env.RELAY_API_KEY;
+          if (chat) return res.json({answer:await answerAhmad(b.messages, key)});
+          return res.json(await interpretAhmad(b.message, key));
         }
         catch (e) {
-          const safe = ["Please say whether you want data or airtime.","Please include an airtime amount from ₦50 to ₦50,000."];
-          return bad(res, 503, chat ? "Ahmad couldn’t answer right now. Please try again." : safe.includes(e.message) ? e.message : "Ahmad is unavailable right now. Please use Buy data or Buy airtime.");
+          const known = e instanceof AhmadError, code = known ? e.code : "ahmad_internal";
+          if (!known || e.status >= 500 || e.status === 429)
+            console.warn("Ahmad request failed", {action:b.action, code, upstreamStatus:known ? e.upstreamStatus : undefined});
+          if (!chat && (!known || !code.startsWith("purchase_")))
+            return bad(res, known ? e.status : 503, "Try a request like “2GB MTN” or “₦500 airtime Airtel”.", code);
+          return bad(res, known ? e.status : 503, known ? e.message : "Ahmad couldn’t answer right now. Please try again.", code);
         }
       }
       case "pushOn":
