@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ahmadAccess, answerAhmad, interpretAhmad, prepareAhmadMessage } from "../lib/ahmad.js";
+import { ahmadAccess, ahmadSiteHelp, answerAhmad, interpretAhmad, prepareAhmadMessage } from "../lib/ahmad.js";
 
 test("ambiguous purchase wording sends only a limited vocabulary to Relay", async () => {
   let sent;
@@ -53,6 +53,20 @@ test("customer chat opt-in never enables agent purchases", () => {
   assert.deepEqual(ahmadAccess({role:"customer"},active),{buy:false,chat:true});
   assert.deepEqual(ahmadAccess({role:"admin",suspended:true},active),{buy:false,chat:false});
   assert.deepEqual(ahmadAccess(null,active),{buy:false,chat:false});
+});
+
+test("common Gigaly help directs people to the correct screen", () => {
+  for (const message of ["data", "hello, how can i buy data in this website", "How do I buy MTN data?"]) {
+    const help = ahmadSiteHelp(message);
+    assert.deepEqual(help.links, ["data"]);
+    assert.match(help.answer, /choose your network and bundle/i);
+  }
+  assert.deepEqual(ahmadSiteHelp("How can I buy data or airtime?").links, ["data","airtime"]);
+  assert.deepEqual(ahmadSiteHelp("Where can I buy airtime?").links, ["airtime"]);
+  assert.deepEqual(ahmadSiteHelp("How do I fund my wallet?").links, ["wallet"]);
+  assert.deepEqual(ahmadSiteHelp("How can I track my order?").links, ["activity"]);
+  assert.equal(ahmadSiteHelp("How do I sort data in a spreadsheet?"), null);
+  assert.equal(ahmadSiteHelp("Where can I buy training data?"), null);
 });
 
 test("chat distinguishes provider limits and failure without sharing provider messages", async () => {
