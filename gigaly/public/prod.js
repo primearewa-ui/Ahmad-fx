@@ -353,10 +353,7 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
         <small>${esc(new Date(p.created_at).toLocaleString())} · ${esc(p.payment_ref)}</small>
         ${p.status === "PENDING" ? `<p>Already paid? Check here before starting another payment.</p>
         <button class="pill glass" data-act="monnifyCheck" data-v="${esc(p.payment_ref)}">Check payment status</button>` : ""}
-        ${p.credited_at ? `<details class="faq glass"><summary>Wallet credit receipt</summary>
-          <p>Gigaly · Monnify sandbox<br>Credited: ${esc(depositMoney(p.amount))}<br>
-          ${esc(new Date(p.credited_at).toLocaleString())}<br>Monnify: ${esc(p.transaction_ref)}<br>
-          Gigaly: ${esc(p.payment_ref)}</p></details>` : ""}
+        ${p.credited_at && ["SUCCESSFUL", "REVERSED"].includes(p.status) ? `<button class="pill glass" data-act="receipt" data-v="${esc(p.payment_ref)}">Wallet credit receipt</button>` : ""}
         ${p.status === "REVERSED" && p.credited_at ? '<p>Payment reversed after credit. Contact support for review.</p>' : ""}
       </div>`).join("")}</section>`;
   };
