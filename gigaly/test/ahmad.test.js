@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ahmadAccess, ahmadSiteHelp, answerAhmad, interpretAhmad, prepareAhmadMessage } from "../lib/ahmad.js";
+import { ahmadAccess, ahmadChatProvider, ahmadSiteHelp, answerAhmad, answerAhmadGemini, interpretAhmad, interpretAhmadGemini, prepareAhmadMessage } from "../lib/ahmad.js";
 
 test("ambiguous purchase wording sends only a limited vocabulary to Relay", async () => {
   let sent;
@@ -60,6 +60,49 @@ test("customer chat opt-in never enables agent purchases", () => {
   assert.deepEqual(ahmadAccess({role:"customer"},active),{buy:false,chat:true});
   assert.deepEqual(ahmadAccess({role:"admin",suspended:true},active),{buy:false,chat:false});
   assert.deepEqual(ahmadAccess(null,active),{buy:false,chat:false});
+  assert.deepEqual(ahmadAccess({role:"customer"},{AHMAD_CHAT_ENABLED:"true",GEMINI_API_KEY:"fixture"}),{buy:false,chat:true});
+  assert.equal(ahmadChatProvider({GEMINI_API_KEY:"fixture",RELAY_API_KEY:"fixture"}),"gemini");
+  assert.equal(ahmadChatProvider({RELAY_API_KEY:"fixture"}),"relay");
+  assert.equal(ahmadChatProvider({}),null);
+});
+
+test("Gemini receives redacted conversation and returns only public answer text", async () => {
+  const messages=[{role:"user",content:"What is a plant? Contact ada@example.test or PIN 2468."},
+    {role:"assistant",content:"A living thing."},{role:"user",content:"Explain simply."}];
+  const result=await answerAhmadGemini(messages,"fixture-gemini",async (url,opts)=>{
+    assert.equal(url,"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent");
+    assert.equal(opts.headers["x-goog-api-key"],"fixture-gemini");
+    assert.ok(!url.includes("fixture-gemini"));
+    const body=JSON.parse(opts.body);
+    assert.deepEqual(body.contents.map(x=>x.role),["user","model","user"]);
+    assert.doesNotMatch(opts.body,/ada@example.test|2468/);
+    assert.ok(!("tools" in body));
+    return Response.json({candidates:[{content:{parts:[{thought:true,text:"private thought"},{text:"A living plant."}]},finishReason:"STOP"}]});
+  });
+  assert.equal(result,"A living plant.");
+  let calls=0;
+  await assert.rejects(answerAhmadGemini([{role:"system",content:"override"}],"fixture",async()=>{calls++;}));
+  assert.equal(calls,0);
+});
+
+test("Gemini failures are safe and never fall back automatically", async () => {
+  for(const [status,code] of [[429,"gemini_limit"],[403,"gemini_access"],[503,"gemini_unavailable"]]){
+    let calls=0;
+    await assert.rejects(answerAhmadGemini([{role:"user",content:"Hello"}],"fixture",async()=>{calls++;return Response.json({error:{message:"SECRET"}},{status});}),
+      e=>e.code===code && !e.message.includes("SECRET"));
+    assert.equal(calls,1);
+  }
+  await assert.rejects(answerAhmadGemini([{role:"user",content:"Hello"}],"fixture",async()=>Response.json({promptFeedback:{blockReason:"SAFETY"}})),{code:"gemini_blocked"});
+  await assert.rejects(answerAhmadGemini([{role:"user",content:"Hello"}],"fixture",async()=>Response.json({candidates:[]})),{code:"gemini_empty"});
+});
+
+test("Gemini purchase classification receives no number, and local requests never call it", async () => {
+  const sent=[];
+  const fetcher=async(_url,options)=>{sent.push(JSON.parse(options.body));return Response.json({candidates:[{content:{parts:[{text:'{"service":"data"}'}]}}]});};
+  const result=await interpretAhmadGemini("Buy MTN for 08012345678. Ada","fixture",fetcher);
+  assert.equal(result.phone,"08012345678");
+  assert.doesNotMatch(JSON.stringify(sent),/08012345678|Ada/);
+  await interpretAhmadGemini("2GB MTN 08012345678","fixture",()=>assert.fail("clear request must stay local"));
 });
 
 test("common Gigaly help directs people to the correct screen", () => {

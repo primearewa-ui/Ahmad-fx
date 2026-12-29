@@ -3,7 +3,7 @@ import { checkPin, makePin } from "../lib/pin.js";
 import { findPlan, placeOrder } from "../lib/orders.js";
 import { MS, lag, weekStart } from "../lib/rewards.js";
 import { changePushDevice } from "../lib/push.js";
-import { AhmadError, ahmadAccess, ahmadSiteHelp, answerAhmad, prepareAhmadChat, prepareAhmadMessage, localAhmadPurchase, interpretAhmad } from "../lib/ahmad.js";
+import { AhmadError, ahmadAccess, ahmadChatProvider, ahmadSiteHelp, answerAhmad, answerAhmadGemini, prepareAhmadChat, prepareAhmadMessage, localAhmadPurchase, interpretAhmad, interpretAhmadGemini } from "../lib/ahmad.js";
 const PHONE = /^0[789][01]\d{8}$/, E = m => { throw new Error(m); };
 // Everything a logged-in user does to their own account: PIN, rewards, contacts, auto-buy.
 export default async function handler(req, res) {
@@ -27,12 +27,13 @@ export default async function handler(req, res) {
             } else {
               const draft = localAhmadPurchase(prepareAhmadMessage(b.message));
               if (draft) return res.json(draft);
-              if (!process.env.RELAY_API_KEY) return bad(res, 400, "Please say whether you want data or airtime.");
+              if (!ahmadChatProvider()) return bad(res, 400, "Please say whether you want data or airtime.");
             }
           } catch (e) { return bad(res, 400, e.message); }
-          const key = process.env.RELAY_API_KEY;
-          if (chat) return res.json({answer:await answerAhmad(b.messages, key)});
-          return res.json(await interpretAhmad(b.message, key));
+          const gemini = ahmadChatProvider() === "gemini";
+          const key = gemini ? process.env.GEMINI_API_KEY : process.env.RELAY_API_KEY;
+          if (chat) return res.json({answer:await (gemini ? answerAhmadGemini(b.messages, key) : answerAhmad(b.messages, key))});
+          return res.json(await (gemini ? interpretAhmadGemini(b.message, key) : interpretAhmad(b.message, key)));
         }
         catch (e) {
           const known = e instanceof AhmadError, code = known ? e.code : "ahmad_internal";
