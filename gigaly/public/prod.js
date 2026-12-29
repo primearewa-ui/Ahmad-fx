@@ -182,7 +182,7 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
     if (!S.ahmad?.chat) return MT("Ask Ahmad", '<p>Chat is currently unavailable.</p>');
     return MT("Ask Ahmad", `<p>Ask a general question or get help finding something in Gigaly.
       ${S.ahmad.buy ? '<a href="#ahmad">Buy with Agent</a>' : ""}</p>
-      <p class="sub">General questions go to ${S.ahmadProvider === "gemini" ? "Google Gemini" : "Codex Relay"}.${S.ahmadProvider === "gemini" ? " Google may use free-tier content to improve its products." : ""} Leave out PINs, passwords and personal details. Check important answers.</p>
+      <p class="sub">${S.ahmadProvider === "gemini" ? "Google may use free-tier content to improve its products. " : ""}Leave out PINs, passwords and personal details. Check important answers.</p>
       <div class="ahmad-thread" aria-label="Conversation">${chat.turns.map(turn=>`<div class="note ahmad-turn"><b>${turn.role==="user"?"You":"Ahmad"}</b><p>${esc(turn.content)}</p>${turn.links?.length ? `<div class="row">${turn.links.map(id=>`<a class="pill acc" href="#${id}">${ahmadLinks.get(id)}</a>`).join("")}</div>` : ""}</div>`).join("")}</div>
       <label for="ask-ahmad">Your question</label>
       <textarea id="ask-ahmad" maxlength="1000" rows="3" ${chat.busy?"readonly":""} placeholder="What would you like to know?">${esc(chat.draft)}</textarea>
