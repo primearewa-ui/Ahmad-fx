@@ -20,4 +20,26 @@ Use a Vercel Preview connected to a **separate Supabase test project**. Sandbox 
 
 Only a limited vocabulary of request words is sent to Relay; phone numbers, numeric amounts, PIN digits and arbitrary text are excluded. Do not enter secrets in the request box. The model cannot confirm the customer's identity or payment. An AI interpretation can be wrong; always review the final order.
 
-The model, bonus eligibility and real provider responses require a test with your own key. The request limits restrict request count, not exact spending: also set a limit on the Relay key. Disabling Ahmad means clearing `AHMAD_ENABLED` and redeploying.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:6d3c4e6dfa3f7413f39659150df663ca7459adb9141e393ea010d76e915bb32b -->
+
+The model, bonus eligibility and real provider responses require testing with your own key. Keep a spending limit on the Relay key.
+
+## Ask Ahmad
+
+General chat is separate from purchases. The sandbox admin can test it with the existing key and sandbox settings. To enable it for signed-in customers:
+
+1. Make sure the target Supabase project has run `supabase/ahmad.sql`. There is no additional migration if it is already applied.
+2. In the target Vercel environment, set `AHMAD_CHAT_ENABLED=true` and add the server-only `RELAY_API_KEY`. Redeploy, sign in with a regular account, and open **Ask Ahmad** from Home.
+3. Ask a general question and then a follow-up. Confirm the answer displays and that **New chat** clears it. To pause customer access, remove `AHMAD_CHAT_ENABLED` and redeploy.
+
+Chat uses the same limits as the purchase pilot: 10 requests per user and 100 total per UTC day. Recent messages go to Relay so it can answer follow-ups. Gigaly keeps the visible conversation in the page session and excludes recognizable secrets and contact numbers from the request where possible. Avoid entering private information. Chat has no access to wallets, account details, live prices or order tools.
+
+This switch does not enable the sandbox purchase pilot for customers, change supplier mode, or activate payment collection.
+
+## Check the installed app
+
+Open the updated Gigaly site while online, install from the browser, then launch the app from the home screen. The app icon and opening screen use the same Gigaly brand as the website. If an existing shortcut keeps the old icon after opening the updated site, remove that shortcut and install again. The four network images are loaded from the site and cached after the app has been opened online. Buying and chat still need a connection.
+
+<!-- /coderabbit-ai-generated:v1 -->

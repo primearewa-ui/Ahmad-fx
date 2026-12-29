@@ -1,7 +1,9 @@
 {
   "name": "Gigaly",
   "short_name": "Gigaly",
+  "id": "/",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#07101f",
   "theme_color": "#0c1c33",

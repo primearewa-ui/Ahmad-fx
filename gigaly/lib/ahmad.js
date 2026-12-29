@@ -4,6 +4,47 @@ const phoneExact = /^0[789][01]\d{8}$/;
 const allowed = new Set(["buy","get","send","topup","top","up","recharge","data","bundle","bundles","plan","plans","airtime","credit","mtn","airtel","glo","9mobile","etisalat","t2mobile","for","to","on","of","gb","mb","naira","ngn"]);
 const networks = {mtn:"MTN",airtel:"Airtel",glo:"Glo","9mobile":"9mobile",etisalat:"9mobile",t2mobile:"9mobile"};
 
+export function ahmadAccess(user, env = process.env) {
+  if (!user || user.suspended || !env.RELAY_API_KEY) return {buy:false, chat:false};
+  const buy = user.role === "admin" && env.AHMAD_ENABLED === "sandbox" && env.VTU_MODE === "sandbox";
+  return {buy, chat:buy || env.AHMAD_CHAT_ENABLED === "true"};
+}
+
+export function prepareAhmadChat(messages) {
+  if (!Array.isArray(messages) || !messages.length || messages.length > 5 || messages.length % 2 !== 1)
+    throw new Error("Send a question or start a new conversation.");
+  return messages.map((message,i) => {
+    const role = i % 2 ? "assistant" : "user";
+    const content = typeof message?.content === "string" ? message.content.trim() : "";
+    if (message?.role !== role || !content || content.length > (role === "user" ? 1000 : 3000))
+      throw new Error("Questions can contain up to 1,000 characters.");
+    return {role, content:content
+      .replace(/\b(?:pin|otp|passcode|password)\s*(?:(?:is|=|:)\s*)?\d{4,8}\b/gi, "[private code removed]")
+      .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, "[email removed]")
+      .replace(/\b(?:sk-|sb_secret_|vtu_sk_)\S+/g, "[key removed]")
+      .replace(/\beyJ[\w-]+\.[\w-]+\.[\w-]+\b/g, "[token removed]")
+      .replace(/\+?\d(?:[ ().-]*\d){9,}/g, "[number removed]")};
+  });
+}
+
+export async function answerAhmad(messages, key, fetcher = fetch) {
+  const response = await fetcher(relay, {
+    method: "POST", redirect: "error", signal: AbortSignal.timeout(18000),
+    headers: {Authorization: "Bearer " + key, "Content-Type": "application/json"},
+    body: JSON.stringify({
+      model: "gpt-6-luna", max_completion_tokens: 500,
+      messages:[
+        {role:"system", content:"You are Ahmad, Gigaly's general AI assistant. Answer clearly and concisely in the user's language. You have no tools, live web access, or access to accounts. If asked about live Gigaly prices, balances or order status, direct the user to the relevant Gigaly screen. Never ask for secrets or claim to have placed or changed an order. Give plain text answers."},
+        ...prepareAhmadChat(messages)
+      ]
+    })
+  });
+  if (!response.ok) throw new Error("Relay request failed.");
+  const reply = (await response.json())?.choices?.[0]?.message?.content;
+  if (typeof reply !== "string" || !reply.trim()) throw new Error("Relay returned no answer.");
+  return reply.trim().slice(0,3000);
+}
+
 // Only a small vocabulary and placeholders leave the server. Customer numbers,
 // arbitrary chat text and numeric values are never sent to Relay.
 export function prepareAhmadMessage(message) {
