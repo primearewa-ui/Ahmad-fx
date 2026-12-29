@@ -2,7 +2,15 @@
 
 # Buy with Ahmad: sandbox pilot
 
-Ahmad interprets data or airtime requests with the Relay model `gpt-6-luna`. The customer chooses a current supplier bundle and reviews the details on Gigaly's regular screen before using the PIN. It cannot buy, debit, schedule orders, or change prices by itself. Gigaly checks the supplier result through its existing purchase flow.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:717bbf03d0b0ff6cbed4a51265d6f56e3464e659e4f38ca77422ca19facf83a5 -->
+
+Ahmad prepares clear requests such as “2GB MTN” and “₦500 airtime Airtel” directly, even if Relay is unavailable or the daily AI limit is reached. Ambiguous wording can use the Relay model `gpt-6-luna`. The customer chooses a current supplier bundle and reviews the details on Gigaly's regular screen before using the PIN. Gigaly checks the supplier result through its existing purchase flow.
+
+If **Ask Ahmad** stops replying, try again after a short pause for a busy service or check the Relay dashboard for a key, model or balance error. Gigaly applies a shared daily AI limit (10 requests per account and 100 overall) that resets at midnight UTC. If a problem repeats, look for **Ahmad request failed** in Vercel logs. Its code and upstream status identify the failure category without logging messages or secrets.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 Use a Vercel Preview connected to a **separate Supabase test project**. Sandbox orders still change the balance in the connected database. Production activation is outside this pilot.
 
