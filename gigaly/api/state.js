@@ -1,3 +1,4 @@
+import { monnifySettings } from "../lib/monnify.js";
 import { catalogue, networks, partnerEnabled } from "../lib/vtung.js";
 import { admin, userFrom } from "../lib/db.js";
 import { opayAccount } from "../lib/opay.js";
@@ -21,6 +22,12 @@ export default async function handler(req, res) {
     notices: (nt.data || []).map(n => ({ id: n.id, t: n.title, m: n.message, d: new Date(n.created_at).toDateString().slice(0, 10), at: n.created_at })),
     cfg: { vtuCatalogue: partnerEnabled(), paystack: Boolean(process.env.PAYSTACK_SECRET_KEY), wa: c.wa, dev: c.dev, bonus: +c.bonus || 0, ptv: +c.ptv || 0, rdisc: +c.rdisc || 0, rfee: +c.rfee || 0, off: JSON.parse(c.off || "{}") } };
   if (u) {
+    if (monnifySettings()) {
+      const payments = await admin.from("monnify_topups")
+        .select("payment_ref,transaction_ref,amount,status,created_at,credited_at")
+        .eq("user_id", u.id).order("created_at", { ascending: false }).limit(30);
+      out.monnify = { history: payments.data || [], unavailable: !!payments.error };
+    }
     const isA = u.role === "admin";
     out.user = { name: u.name, email: u.email, role: u.role, code: u.ref_code };
     let oq = admin.from("orders").select("*, profiles(email)").order("id", { ascending: false }).limit(300);

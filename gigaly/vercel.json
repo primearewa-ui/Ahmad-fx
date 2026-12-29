@@ -3,6 +3,10 @@
   "outputDirectory": "public",
   "rewrites": [
     {
+      "source": "/api/webhooks/monnify",
+      "destination": "/api/vtu-webhook?provider=monnify"
+    },
+    {
       "source": "/v1/:path*",
       "destination": "/api/v1?path=:path*"
     }
