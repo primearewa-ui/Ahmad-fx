@@ -1,3 +1,5 @@
+import { monnifyWebhook } from "../lib/monnify.js";
+import { admin } from "../lib/db.js";
 import { isLive, validWebhook } from "../lib/vtung.js";
 import { settlePartner } from "../lib/vtung-orders.js";
 
@@ -16,6 +18,10 @@ export default async function handler(req, res) {
       chunks.push(buf);
     }
     const raw = Buffer.concat(chunks);
+    if (req.query?.provider === "monnify" || req.url?.split("?")[0] === "/api/webhooks/monnify") {
+      const code = await monnifyWebhook(admin, raw, req.headers["monnify-signature"]);
+      return res.status(code).end();
+    }
     if (!validWebhook(raw, req.headers["x-vtu-signature-256"], process.env.VTU_WEBHOOK_SECRET)) return res.status(401).end();
     let event;
     try { event = JSON.parse(raw); } catch { return res.status(400).end(); }

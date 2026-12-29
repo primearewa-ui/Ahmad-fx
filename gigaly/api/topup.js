@@ -1,9 +1,22 @@
-import { userFrom, bad } from "../lib/db.js";
+import { startCheckout, verifyCheckout, monnifySettings } from "../lib/monnify.js";
+import { admin, userFrom, bad } from "../lib/db.js";
 import { verifyAndCredit } from "../lib/pay.js";
 export default async function handler(req, res) {
   if (req.method !== "POST") return bad(res, 405, "POST only.");
   const u = await userFrom(req); if (!u) return bad(res, 401, "Log in first.");
   const b = req.body || {};
+  if (b.provider === "monnify") {
+    const settings = monnifySettings();
+    if (!settings) return bad(res, 503, "Monnify sandbox is unavailable.");
+    try {
+      const result = b.action === "check" ? await verifyCheckout(admin, b.reference, settings, u.id)
+        : b.action === "start" ? await startCheckout(admin, u, b.amount, "https://" + req.headers.host, settings)
+        : { status: 400, error: "Unknown checkout action." };
+      return res.status(result.status || 200).json(result);
+    } catch {
+      return bad(res, 503, b.action === "check" ? "Could not verify yet. Check again from Wallet." : "Could not start Monnify checkout. Check your wallet history.");
+    }
+  }
   if (b.reference) return res.json(await verifyAndCredit(b.reference));
   const amt = Math.round(+b.amount);
   if (!(amt >= 100 && amt <= 500000)) return bad(res, 400, "Enter an amount from ₦100 to ₦500,000.");
