@@ -80,6 +80,26 @@ export function prepareAhmadChat(messages) {
   });
 }
 
+// Answer clear Gigaly navigation questions without depending on the model.
+export function ahmadSiteHelp(question) {
+  const text = question.toLowerCase().replace(/[’']/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const data = /\b(?:data|bundles?)\b/.test(text);
+  const airtime = /\bairtime\b/.test(text);
+  const shop = /\b(?:buy|purchase|get|want|need|recharge|open|show me) (?:some )?(?:(?:\d+ ?(?:gb|mb)|mobile|mtn|airtel|glo|9mobile|t2mobile) ){0,3}(?:data|bundles?|airtime)\b/.test(text)
+    || /^(?:mobile |buy )?(?:data(?: bundles?)?|bundles?|airtime)(?: please)?$/.test(text);
+  if (shop && data && airtime)
+    return {answer:"Choose what you’d like to buy. Each page shows the available options and the total before you confirm.", links:["data","airtime"]};
+  if (shop && data)
+    return {answer:"Open Buy data, choose your network and bundle, then enter the recipient’s number. Review the price before confirming with your PIN.", links:["data"]};
+  if (shop && airtime)
+    return {answer:"Open Buy airtime, choose your network, then enter the phone number and amount. Review the total before confirming with your PIN.", links:["airtime"]};
+  if (/^(?:my )?(?:wallet|balance)$|\b(?:check|see|view|open|fund|top up|add money to)\s+(?:(?:my|the|gigaly)\s+)?(?:wallet|balance)\b/.test(text))
+    return {answer:"Open Wallet to check your balance and see the funding options available to you.", links:["wallet"]};
+  if (/^(?:my )?(?:orders?|order history|activity)$|\b(?:check|see|view|track|open|find)\s+(?:(?:my|the|a|an)\s+)?(?:past orders|order history|orders?|activity)\b/.test(text))
+    return {answer:"Open Activity to view your purchases and check their latest status.", links:["activity"]};
+  return null;
+}
+
 export async function answerAhmad(messages, key, fetcher = fetch) {
   const reply = await complete([
     {role:"system", content:"You are Ahmad, Gigaly's general AI assistant. Answer clearly and concisely in the user's language. You have no tools, live web access, or access to accounts. If asked about live Gigaly prices, balances or order status, direct the user to the relevant Gigaly screen. Never ask for secrets or claim to have placed or changed an order. Give plain text answers."},

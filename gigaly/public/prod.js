@@ -176,12 +176,14 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
     } catch (e) { toast(e.message); }
   };
   const chat = {turns:[], draft:"", busy:false, status:""};
+  const ahmadLinks = new Map([["data","Buy data"],["airtime","Buy airtime"],["wallet","Open Wallet"],["activity","View Activity"]]);
+  const chatLinks = links => Array.isArray(links) ? links.filter(id=>ahmadLinks.has(id)) : [];
   PAGES.ask = gated(() => {
     if (!S.ahmad?.chat) return MT("Ask Ahmad", '<p>Chat is currently unavailable.</p>');
     return MT("Ask Ahmad", `<p>Ask a general question or get help finding something in Gigaly.
       ${S.ahmad.buy ? '<a href="#ahmad">Buy with Agent</a>' : ""}</p>
-      <p class="sub">Messages are sent to Codex Relay. Leave out PINs, passwords and personal details. Check important answers.</p>
-      <div class="ahmad-thread" aria-label="Conversation">${chat.turns.map(turn=>`<div class="note ahmad-turn"><b>${turn.role==="user"?"You":"Ahmad"}</b><p>${esc(turn.content)}</p></div>`).join("")}</div>
+      <p class="sub">General questions go to Codex Relay. Leave out PINs, passwords and personal details. Check important answers.</p>
+      <div class="ahmad-thread" aria-label="Conversation">${chat.turns.map(turn=>`<div class="note ahmad-turn"><b>${turn.role==="user"?"You":"Ahmad"}</b><p>${esc(turn.content)}</p>${turn.links?.length ? `<div class="row">${turn.links.map(id=>`<a class="pill acc" href="#${id}">${ahmadLinks.get(id)}</a>`).join("")}</div>` : ""}</div>`).join("")}</div>
       <label for="ask-ahmad">Your question</label>
       <textarea id="ask-ahmad" maxlength="1000" rows="3" ${chat.busy?"readonly":""} placeholder="What would you like to know?">${esc(chat.draft)}</textarea>
       <div class="row"><button class="pill acc" data-act="askAhmad" ${chat.busy?"disabled":""}>Send</button>
@@ -220,9 +222,10 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
       const requestToken = token, question = {role:"user", content:chat.draft};
       chat.busy = true; chat.status = "Ahmad is preparing an answer…"; render();
       try {
-        const {answer} = await api("me", {action:"ahmadChat", messages:[...chat.turns.slice(-4),question]});
+        const messages = [...chat.turns.slice(-4),question].map(({role,content})=>({role,content}));
+        const {answer,links} = await api("me", {action:"ahmadChat", messages});
         if (requestToken !== token) return;
-        chat.turns = [...chat.turns,question,{role:"assistant",content:answer}].slice(-10);
+        chat.turns = [...chat.turns,question,{role:"assistant",content:answer,links:chatLinks(links)}].slice(-10);
         chat.draft = ""; chat.status = "Answer ready.";
       } catch (e) { if (requestToken === token) chat.status = e.message; }
       finally { if (requestToken === token) { chat.busy = false; render(); } }

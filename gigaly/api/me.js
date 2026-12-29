@@ -3,7 +3,7 @@ import { checkPin, makePin } from "../lib/pin.js";
 import { findPlan, placeOrder } from "../lib/orders.js";
 import { MS, lag, weekStart } from "../lib/rewards.js";
 import { changePushDevice } from "../lib/push.js";
-import { AhmadError, ahmadAccess, answerAhmad, prepareAhmadChat, prepareAhmadMessage, localAhmadPurchase, interpretAhmad } from "../lib/ahmad.js";
+import { AhmadError, ahmadAccess, ahmadSiteHelp, answerAhmad, prepareAhmadChat, prepareAhmadMessage, localAhmadPurchase, interpretAhmad } from "../lib/ahmad.js";
 const PHONE = /^0[789][01]\d{8}$/, E = m => { throw new Error(m); };
 // Everything a logged-in user does to their own account: PIN, rewards, contacts, auto-buy.
 export default async function handler(req, res) {
@@ -20,16 +20,16 @@ export default async function handler(req, res) {
           return bad(res, 403, chat ? "Chat with Ahmad is unavailable." : "Buy with Agent is available to the admin in the sandbox after setup.");
         try {
           try {
-            if (chat) prepareAhmadChat(b.messages);
-            else {
+            if (chat) {
+              const messages = prepareAhmadChat(b.messages);
+              const help = ahmadSiteHelp(messages.at(-1).content);
+              if (help) return res.json(help);
+            } else {
               const draft = localAhmadPurchase(prepareAhmadMessage(b.message));
               if (draft) return res.json(draft);
               if (!process.env.RELAY_API_KEY) return bad(res, 400, "Please say whether you want data or airtime.");
             }
           } catch (e) { return bad(res, 400, e.message); }
-          const quota = await admin.rpc("reserve_ahmad_request", {uid:u.id});
-          if (quota.error) throw new AhmadError(503, "ahmad_usage", "Ahmad’s AI service is unavailable right now. Contact Gigaly support.");
-          if (!quota.data) return bad(res, 429, "Ahmad’s daily AI limit has been reached. Try again after midnight UTC.", "ahmad_daily_limit");
           const key = process.env.RELAY_API_KEY;
           if (chat) return res.json({answer:await answerAhmad(b.messages, key)});
           return res.json(await interpretAhmad(b.message, key));
