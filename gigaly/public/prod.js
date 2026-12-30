@@ -547,6 +547,7 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
     stopDesk();
     const current = opening;
     $("desk-title").textContent = mode==="chat" ? "Live chat" : "Refund Centre";
+    desk.querySelector('[data-desk="refund"]').style.display = mode==="refund" ? "none" : "";
     if (!desk.open) desk.showModal();
     $("desk-status").textContent = "Loading…";
     if (!S.user || !token) {
@@ -558,18 +559,16 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
       if (current===opening && desk.open) controller = openDesk({mode,api,sb,presence,load});
     } catch { $("desk-status").textContent = "Support could not load. Reopen or use WhatsApp."; }
   });
-  for (const name of ["admin","activity","buy","wallet"]) {
-    const page = PAGES[name];
-    PAGES[name] = () => {
-      const html = page();
-      if (!S.user || (name==="admin" && S.user.role!=="admin")) return html;
-      const actions = `<div class="row"><button class="pill glass" data-desk="refund">${name==="admin"?"Manage refunds":"Refund Centre"}</button>
-        ${name==="admin"?'<button class="pill acc" data-desk="chat">Support inbox</button>':'<a class="pill glass" href="'+SUPPORT_URL+'">WhatsApp support</a>'}</div>`;
-      if (name==="admin" && V.at==="st") return actions+html+
-        `<div class="note" style="overflow-wrap:anywhere">KoraPay webhook: ${esc(S.koraWebhook||S.koraIssue||"Configure KoraPay in Vercel first")}</div>`;
-      return name==="admin" ? actions+html : html+actions;
-    };
-  }
+  const adminWithPayments = PAGES.admin;
+  PAGES.admin = () => {
+    const html = adminWithPayments();
+    if (S.user?.role !== "admin") return html;
+    const actions = `<div class="row"><button class="pill glass" data-desk="refund">Manage refunds</button>
+      <button class="pill acc" data-desk="chat">Support inbox</button></div>`;
+    if (V.at==="st") return actions+html+
+      `<div class="note" style="overflow-wrap:anywhere">KoraPay webhook: ${esc(S.koraWebhook||S.koraIssue||"Configure KoraPay in Vercel first")}</div>`;
+    return actions+html;
+  };
   const newPw = () => { const d = document.createElement("div"); d.className = "rcw";
     d.innerHTML = '<div class="rcp"><h3>Choose a new password</h3><label for="np">New password</label><input id="np" type="password" autocomplete="new-password"><div class="msg" id="npm"></div><div class="row"><button class="pill acc" id="nps">Save password</button></div></div>';
     document.body.appendChild(d);
