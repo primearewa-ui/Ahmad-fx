@@ -1,3 +1,4 @@
+import { reconcilePayments } from "../lib/care.js";
 import { networks, isLive, partnerEnabled } from "../lib/vtung.js";
 import { cachedPlans, syncSupplierPlans } from "../lib/vtung-catalogue.js";
 import { reconcilePartner } from "../lib/vtung-orders.js";
@@ -7,6 +8,7 @@ import { lag } from "../lib/rewards.js";
 // Runs once a day (see vercel.json). Vercel sends the CRON_SECRET automatically.
 export default async function handler(req, res) {
   if (!process.env.CRON_SECRET || req.headers.authorization !== "Bearer " + process.env.CRON_SECRET) return res.status(401).end();
+  const payments = reconcilePayments(admin).catch(()=>console.warn("Payment checks deferred"));
   if (isLive() && partnerEnabled()) {
     const { data: pending } = await admin.from("orders").select("vtu_key,supplier_ref").not("vtu_key","is",null)
       .eq("status","pending").order("vtu_checked_at",{ascending:true,nullsFirst:true}).order("id").limit(2);
@@ -30,5 +32,6 @@ export default async function handler(req, res) {
     try { const result = await placeOrder(s.profiles, s.params); st = result.status || "ok"; ok++; } catch (e) { st = String(e.message).slice(0, 120); fail++; }
     await admin.from("schedules").update({ next_run: lag(Date.now() + s.every_days * 864e5), last_status: st }).eq("id", s.id);
   }
+  await payments;
   res.json({ ok, fail });
 }

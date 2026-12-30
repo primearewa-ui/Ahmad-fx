@@ -1,4 +1,4 @@
-import { monnifySettings } from "../lib/monnify.js";
+import { korapaySettings, korapaySetupIssues } from "../lib/korapay.js";
 import { networks, partnerEnabled } from "../lib/vtung.js";
 import { cachedPlans, environment } from "../lib/vtung-catalogue.js";
 import { admin, userFrom } from "../lib/db.js";
@@ -10,10 +10,10 @@ const hhmm = d => new Date(d).toLocaleTimeString("en-GB", { hour: "2-digit", min
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   const u = await userFrom(req);
-  const [pl, nt, st] = await Promise.all([
+  const [pl, nt, st, chat] = await Promise.all([
     admin.from("plans").select("*").eq("active", true).order("price").order("id"),
     admin.from("notices").select("*").order("id"),
-    admin.from("settings").select("*")]);
+    admin.from("settings").select("*"),admin.rpc("chat_summary",{uid:u?.id||null})]);
   const c = Object.fromEntries((st.data || []).map(r => [r.key, r.value]));
   const isA0 = u && u.role === "admin", disc = u && u.tier === "reseller" && !isA0 ? (+c.rdisc || 0) : 0, plans = {};
   for (const p of pl.data || []) (plans[p.grp] ??= []).push([p.name, disc ? Math.round(+p.price * (1 - disc / 100)) : +p.price, p.validity || "30 days", isA0 ? (p.code || "") : ""]);
@@ -22,9 +22,9 @@ export default async function handler(req, res) {
     try { plans[n] = (await cachedPlans(admin,n)).map(p => [p.name, disc ? Math.round(p.price * (1 - disc / 100)) : p.price, p.validity || "See bundle", "", {best:p.best_value,popular:p.popular,recommended:p.recommended,featured:p.featured}, p.code]); }
     catch { plans[n] = []; vtuCatalogueError = true; }
   }));
-  const out = { plans, user: null, orders: [], users: [], funds: [], sched: [], ahmad: ahmadAccess(u), ahmadProvider: u ? ahmadChatProvider() : null,
+  const out = { chat:chat.data, plans, user: null, orders: [], users: [], funds: [], sched: [], ahmad: ahmadAccess(u), ahmadProvider: u ? ahmadChatProvider() : null,
     notices: (nt.data || []).map(n => ({ id: n.id, t: n.title, m: n.message, d: new Date(n.created_at).toDateString().slice(0, 10), at: n.created_at })),
-    cfg: { vtuCatalogue: partnerEnabled(), paystack: Boolean(process.env.PAYSTACK_SECRET_KEY), wa: c.wa, dev: c.dev, bonus: +c.bonus || 0, ptv: +c.ptv || 0, rdisc: +c.rdisc || 0, rfee: +c.rfee || 0, off: JSON.parse(c.off || "{}") } };
+    cfg: { vtuCatalogue: partnerEnabled(), paystack: Boolean(process.env.PAYSTACK_SECRET_KEY), wa: "234168844131", dev: c.dev, bonus: +c.bonus || 0, ptv: +c.ptv || 0, rdisc: +c.rdisc || 0, rfee: +c.rfee || 0, off: JSON.parse(c.off || "{}") } };
   if (u) {
     if (u.role === "admin" && !u.suspended && partnerEnabled()) {
       const all = await Promise.all(Object.keys(networks).map(n => cachedPlans(admin,n,true).catch(() => { vtuCatalogueError = true; return []; })));
@@ -32,11 +32,16 @@ export default async function handler(req, res) {
       const report = await admin.rpc("vtu_profit_report",{env:environment()});
       out.vtuAdmin = { plans:all.flat(), sync:sync.data || [], syncError:!!sync.error || vtuCatalogueError, report:report.data || null, reportError:!!report.error };
     }
-    if (monnifySettings()) {
-      const payments = await admin.from("monnify_topups")
+    const kora = korapaySettings();
+    if (kora) {
+      const payments = await admin.from("korapay_topups")
         .select("payment_ref,transaction_ref,amount,status,created_at,credited_at")
         .eq("user_id", u.id).order("created_at", { ascending: false }).limit(30);
-      out.monnify = { history: payments.data || [], unavailable: !!payments.error };
+      out.korapay = { history: payments.data || [], unavailable: !!payments.error };
+    }
+    if (u.role === "admin" && !u.suspended) {
+      if (kora) out.koraWebhook = kora.origin + "/api/webhooks/korapay";
+      else out.koraIssue = korapaySetupIssues().join(". ") + ". Check this deployment’s Vercel variables and redeploy.";
     }
     const isA = u.role === "admin";
     out.user = { name: u.name, email: u.email, role: u.role, code: u.ref_code };

@@ -70,14 +70,18 @@ export async function placeOrder(user, i, opts = {}) {
   const { data: dup } = await admin.from("orders").select("id").eq("user_id", user.id).eq("plan", plan).eq("target", target).eq("amount", amount).neq("status", "failed").gte("created_at", since).limit(1);
   if (dup && dup.length) E("You just sent this same order. If you really want to repeat it, wait a minute.");
   const ref = "G" + Date.now().toString(36).toUpperCase() + Math.floor(Math.random() * 1296).toString(36).toUpperCase();
-  const { data: ok } = await admin.rpc("debit_wallet", { uid: user.id, amt: amount });
-  if (!ok) E("Your balance is too low. Add money in the Wallet tab.");
-  const refund = () => admin.rpc("credit_wallet", { uid: user.id, amt: amount, ref: "RF-" + ref, method: "Refund" });
-  const { data: o, error } = await admin.from("orders").insert({ ref, user_id: user.id, category: svc, network, plan, target, amount, status: "pending" }).select().single();
-  if (error) { await refund(); E("Could not save the order. You were not charged."); }
+  const {data:oid,error} = await admin.rpc("reserve_purchase", {uid:user.id,source:ref,svc,net:network,bundle:plan,recipient:target,total:amount});
+  if (error) E("Could not start your order. Check Activity.");
+  if (!oid) E("Your balance is too low. Add money in the Wallet tab.");
   let r; try { r = await deliver({ svc, network, plan, code, target, amount, disco, kind, ref, qty: i.qty, den: i.den, net: i.net }); } catch (e) { r = { ok: false }; }
-  if (!r.ok) { await admin.from("orders").update({ status: "failed" }).eq("id", o.id); await refund(); E("The supplier could not complete this order. Your money was returned to your wallet."); }
-  await admin.from("orders").update({ status: "delivered", token: r.token || null, supplier_ref: r.supplierRef || null }).eq("id", o.id);
+  if (r.failed) {
+    const {error} = await admin.rpc("fail_purchase",{oid});
+    if (error) E("Refund not confirmed. Check Activity.");
+    E("The supplier could not complete this order. Your money was returned to your wallet.");
+  }
+  if (!r.ok) return {ref,status:"pending",out:"Awaiting supplier confirmation. Check Activity.",points:0};
+  const saved = await admin.from("orders").update({ status: "delivered", token: r.token || null, supplier_ref: r.supplierRef || null }).eq("id",oid);
+  if (saved.error) E("Delivery is being checked. Do not retry.");
   await sendReceipt(user, { ref, network, plan, target, amount, token: r.token });
   const points = Math.floor(amount / 100); if (points > 0) await admin.rpc("add_points", { uid: user.id, n: points });
   const bonus = +cfg.bonus || 0; // referral bonus, paid once per referred person (the reference is unique)

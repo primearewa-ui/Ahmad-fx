@@ -19,5 +19,5 @@ export async function deliver(o) {
     headers: { "Content-Type": "application/json", Authorization: "Bearer " + process.env.VTU_API_KEY },
     body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
-  return { ok: r.ok && (j.status === "success" || j.success === true), supplierRef: j.reference || j.id, token: j.pins ? JSON.stringify(j.pins) : (j.token || j.pin || ""), error: j.message };
+  return { failed:r.ok && j.status==="failed" && j.success!==true, ok: r.ok && (j.status === "success" || j.success === true), supplierRef: j.reference || j.id, token: j.pins ? JSON.stringify(j.pins) : (j.token || j.pin || ""), error: j.message };
 }
