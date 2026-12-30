@@ -17,7 +17,13 @@ Sandbox transactions cannot be queried afterwards; check the purchase response a
 
 <!-- coderabbit-ai-generated-section:v1:59befe9dce4a61a5aa29a33abba97e5fb89f8083dad55a753140a121c5a830c4 -->
 
-VTU.ng supplies the base prices; the existing reseller discount still applies. The daily task also checks price alerts. Set `CRON_SECRET` in Vercel if you want scheduled reconciliation, price alerts, and repeat buys.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:4f2a89268dc1d79980216fbf359ec7ba3273a0dd685c335e6c05eb5a5c5e0a73 -->
+
+VTU.ng supplies the catalogue costs; admins manage retail prices in **Data pricing & profit**, and the existing reseller discount still applies. Apply `supabase/vtung-catalogue.sql` after `vtung.sql` before deploying this version. See [VTUNG-CATALOGUE.md](VTUNG-CATALOGUE.md) for sync, pricing and test steps. The daily task also checks price alerts. Set `CRON_SECRET` in Vercel for scheduled sync, reconciliation, price alerts, and repeat buys.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- /coderabbit-ai-generated:v1 --> Exam pins, electricity, cable TV, and recharge cards are outside this VTU.ng integration.
 

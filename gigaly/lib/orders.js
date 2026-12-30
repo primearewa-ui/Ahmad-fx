@@ -1,5 +1,6 @@
 import { admin } from "./db.js";
-import { catalogue, partnerEnabled } from "./vtung.js";
+import { partnerEnabled } from "./vtung.js";
+import { cachedPlans } from "./vtung-catalogue.js";
 import { purchasePartner } from "./vtung-orders.js";
 import { deliver } from "./vtu.js";
 import { sendReceipt } from "./mail.js";
@@ -8,9 +9,10 @@ const NETS = ["MTN","Airtel","Glo","9mobile"], PHONE = /^0[789][01]\d{8}$/, CARD
 const E = m => { throw new Error(m); };
 export async function findPlan(grp, i) {
   if (partnerEnabled() && NETS.includes(grp)) {
-    const plans = await catalogue(grp);
-    const plan = i.plan ? plans.find(p => p.name === i.plan) : plans[Number(i.pi ?? -1)];
-    return plan ? { ...plan, grp } : E("That bundle is no longer available. Refresh the plans and choose again.");
+    const plans = await cachedPlans(admin, grp);
+    const matching = i.variation_code ? plans.filter(p => p.code === i.variation_code && (!i.plan || p.name === i.plan)) :
+      i.plan ? plans.filter(p => p.name === i.plan) : [plans[Number(i.pi ?? -1)]].filter(Boolean);
+    return matching.length === 1 ? { ...matching[0], grp } : E("That bundle is no longer available. Refresh the plans and choose again.");
   }
   const { data } = await admin.from("plans").select("*").eq("grp", grp).eq("active", true).order("price").order("id");
   const p = i.plan ? (data || []).find(r => r.name === i.plan) : (i.pi != null && i.pi !== "" ? (data || [])[+i.pi] : null);
