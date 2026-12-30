@@ -368,9 +368,36 @@ body.phopen .care-bar,.care-bar .obstructing{visibility:hidden}
 #desk .note{margin-top:10px}
 #desk-log{max-height:32dvh;overflow:auto}
 #desk-log p{margin:8px 0;background:var(--line);padding:10px;border-radius:15px;white-space:pre-wrap}
-#desk-log .reply{background:#139f9322}
+#desk-log p{width:fit-content;max-width:86%;font-size:15px}
+#desk-log .mine{margin-left:auto;background:#139f9333}
+#desk-log small{opacity:.78;font-size:11px;margin-top:5px}
+#desk-compose{display:flex;align-items:center;gap:8px;margin-top:12px}
+#desk-compose textarea{min-height:44px;resize:vertical}
+#desk-state{font-size:14px;margin:10px 0}
+.conversation{display:grid;width:100%;border-radius:16px;padding:12px;color:inherit;text-align:left;gap:4px;cursor:pointer;margin:6px 0}
+.conversation small{color:var(--mute)}
+#desk[data-mode="chat"] [data-desk="refund"]{display:none}
+#support-count{font-variant-numeric:tabular-nums}
 #desk-log small{display:block}
 
+
+.account-entry :is(#menu,#burger,#sheet,#acct,#tabbar,#gphone .fab),.auth-loading :is(#menu,#burger,#sheet,#gphone){display:none!important}
+@media(max-width:760px){.account-entry .auth{grid-template-columns:minmax(0,1fr)}.account-entry .brandp{display:none}.auth .formp{padding:18px;min-width:0}}
+.mini-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0 14px}
+.mini-actions button,.mini-pay{display:flex;align-items:center;justify-content:center;gap:5px;border:1px solid #ffffff50;border-radius:16px;min-height:48px;font:700 14px Inter,sans-serif;color:white;background:linear-gradient(135deg,#416eff,#213dcc);box-shadow:inset 0 1px #ffffff40,0 6px 16px #07173f42;cursor:pointer}
+.mini-actions button+button{background:linear-gradient(135deg,#0b8b88,#075b71)}
+.mini-pay{width:100%;margin:12px 0;flex-wrap:wrap}
+.phone .scr:has(.av){top:42px;bottom:32px;padding-block:12px 24px;border-radius:22px;overscroll-behavior:contain}
+.phone .bundle-options{grid-template-columns:repeat(2,minmax(0,1fr));max-height:32dvh}
+.phone .av .tabs{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;margin:8px 0;gap:6px}
+.phone .av .tabs button{min-height:44px;flex:none}
+.phone .av .nets button{font-size:11px;padding:6px 0}
+.phone .av .nets{gap:3px;padding:4px;margin-bottom:8px}
+.phone .av label{margin-top:8px}
+.phone .av .msg:empty{display:none}
+.phone .av{min-width:0;overflow-wrap:anywhere}
+.phone .av input{font-size:16px}
+@media(prefers-reduced-motion:no-preference){.mini-actions button,.mini-pay{transition:transform .14s}.mini-actions button:active,.mini-pay:active{transform:scale(.96)}}
 </style>
 </head>
 <body class="auth-loading">
@@ -396,7 +423,7 @@ body.phopen .care-bar,.care-bar .obstructing{visibility:hidden}
 </div>
 <dialog id="desk" aria-labelledby="desk-title">
  <div class="desk-head"><h2 id="desk-title"></h2><button class="pill glass" aria-label="Close" onclick="this.closest('dialog').close()">×</button></div>
- <div id="desk-status" role="status"></div>
+ <div id="desk-alert" role="status"></div><div id="desk-status" role="status"></div>
  <div id="desk-body"></div>
  <div class="row"><a class="pill glass" href="https://wa.me/234168844131">WhatsApp support</a>
  <button class="pill glass" data-desk="refund">Refund Centre</button></div>
@@ -515,7 +542,7 @@ return list("Cable TV")+fld("tgt","Smartcard or IUC number","1234567890",V.tgt)}
 function cost(){const v=V.svc;if(v==="data")return V.dataType==="standard"?(S.plans[V.net][V.pi]?.[1]||0):0;if(v==="airtime"||v==="elec")return +V.amt||0;return S.plans[v==="exam"?"Exam pins":"Cable TV"][V.pi][1]}
 const payLabel=()=>"Pay "+N(cost())+" from wallet";
 function pay(dry){const v=V.svc,amt=cost();
-if(!S.user){say("Create an account first to pay from a wallet.");go("signup");return 0}
+if(!S.user){say("Create an account first to pay from a wallet.");go("login");return 0}
 if(v==="data"&&V.dataType!=="standard"){say("That bundle type is not available until a compatible supplier is configured.");return 1}
 const ph=/^0[789][01]\d{8}$/.test(V.phone),tg=/^\d{8,13}$/.test(V.tgt);
 if(S.cfg.off[v]){say("This service is paused right now. Please try again later.");return 1}
@@ -554,14 +581,14 @@ help:()=>`<h3>Support</h3><p class="sub">Talk to the admin about orders, payment
 dev:()=>`<h3>Developer</h3><p class="sub">Report a bug or ask about the API.</p><a class="pill acc" href="${wa(S.cfg.dev,"Hello, I have a question about GIGASUB")}">Contact developer</a>`,
 ref:()=>`<h3>Refer and earn</h3>${u?`<p class="sub">Share your code. You earn ${N(S.cfg.bonus)} when someone you refer makes a first purchase.</p><code class="rc">${refCode()}</code><a class="pill acc" href="${wa("","Buy data, airtime and exam pins on GIGASUB. Use my code "+refCode()+" "+location.href.split("#")[0].split("?")[0]+"?ref="+refCode())}">Share on WhatsApp</a>`:`<p class="sub">Sign up to get your referral code.</p><a class="pill acc" href="#signup">Sign up</a>`}`,
 terms:()=>`<h3>Terms</h3><p class="sub">Read how wallets, orders and refunds work.</p><a class="pill acc" href="#terms">Open terms</a>`,
-wal:()=>wallScr(),walOld:()=>`<h3>Wallet</h3>${u?`<p class="big">${balanceControl(me().balance)}</p><a class="pill acc" href="#wallet">Open wallet</a>`:`<p class="sub">Log in to see your balance.</p><a class="pill acc" href="#signup">Sign up or log in</a>`}`};
+wal:()=>wallScr(),walOld:()=>`<h3>Wallet</h3>${u?`<p class="big">${balanceControl(me().balance)}</p><a class="pill acc" href="#wallet">Open wallet</a>`:`<p class="sub">Log in to see your balance.</p><a class="pill acc" href="#login">Log in or sign up</a>`}`};
 const b=s==="home"?`<p class="ph-hi">${u?greet()+", "+esc(u.name):"Welcome to GIGASUB"}</p>${chip()}${u?`<div class="tank" style="--lvl:${lvl(me().balance)}%"><small>Wallet balance</small><b>${balanceControl(me().balance)}</b><button class="pill acc add-money-glow" data-act="app" data-v="wal">Add money</button></div>`:`<div class="tank"><small>Wallet balance</small><b>Log in to see it</b><a class="pill acc" href="#signup">Sign up</a></div>`}${qa()}<div class="apps">${APPS.map(a=>`<button class="app" data-act="app" data-v="${a[0]}"><i>${a[1]}${badge(a[0],n)}</i><span>${a[2]}</span></button>`).join("")}</div>${tip()}`:`<button class="back" data-act="app" data-v="home">‹ Home</button>`+(P[s]||SCR[s]||P.notes)();
 el.innerHTML=`<div class="phone" role="dialog" aria-label="GIGASUB phone" data-w="${S.wall||0}"><div class="isl"></div><div class="sb"><span>${new Date().toTimeString().slice(0,5)}</span><button class="x" data-act="ph" aria-label="Close phone">✕</button></div><div class="scr">${b}</div>${V.fx?cf():""}</div>`;
 const tk=el.querySelector(".tank.ok");if(tk&&!tk._a){tk._a=1;requestAnimationFrame(()=>requestAnimationFrame(()=>tk.style.setProperty("--lvl",tk.dataset.to+"%")));const c=el.querySelector(".cnt [data-from]");if(c){const f=+c.dataset.from,g=+c.dataset.to,t0=performance.now(),run=t1=>{const k=Math.min(1,(t1-t0)/1000);c.textContent=N(Math.round(f+(g-f)*(1-Math.pow(1-k,3))));if(k<1)requestAnimationFrame(run)};requestAnimationFrame(run)}}}
 const T=[["About these terms","GIGASUB sells mobile data, airtime, exam pins, electricity tokens and cable TV subscriptions. By creating an account or placing an order you agree to these terms."],["Your account","Give true information and keep your password and API key private. You are responsible for activity on your account. We may suspend accounts used for fraud or abuse."],["Wallet and payments","You fund your wallet first, then pay for orders from your balance. The price shown when you pay is the price you are charged. Wallet money can only be used to buy services on GIGASUB."],["Orders and delivery","Most orders are delivered within seconds, but delivery depends on the network, power company or exam body. Check the phone number, meter number or smartcard number before you pay. Orders sent to a wrong number cannot be reversed."],["Refunds","If you were charged and the order failed, the amount is returned to your wallet. Delivered orders are generally non-refundable except for confirmed duplicate charges or genuine technical errors. Pending orders must be checked first. See our Refund Policy. Contact support with your order ID within 7 days."],["Exam pins and tokens","Pins and tokens are issued once and shown in your order history. Keep them safe. We cannot replace a pin that has been shared or used."],["Resellers and the API","You may resell through the API. You are responsible for your customers and for keeping your key secret. We may limit or disable keys that are misused."],["What is not allowed","Fraud, stolen payment cards, chargeback abuse, money laundering, and any attempt to break or overload the service."],["Your information","We collect your name, email, the numbers you buy for and your order history to run the service. Payments are handled by our payment provider. We do not sell your personal information, and we handle it in line with Nigerian data protection law."],["Changes","We may update prices, services and these terms. The latest version is always on this page."],["Contact","Questions? Contact support on Telegram: t.me/ahmadxnaseer."]];
 PAGES.terms=()=>`<div class="page"><h2>Terms and privacy</h2><p class="sub">Last updated 7 December 2026</p>${T.map(t=>`<div class="card glass" style="margin:12px 0"><h3 style="font-size:17px;margin-bottom:4px">${t[0]}</h3><p class="sub">${t[1]}</p></div>`).join("")}</div>`;
 const lvl=b=>Math.min(100,Math.round(b/100));
-function wallScr(){if(!S.user)return `<h3>Top up</h3><p class="sub">Log in to add money.</p><a class="pill acc" href="#signup">Sign up or log in</a>`;
+function wallScr(){if(!S.user)return `<h3>Top up</h3><p class="sub">Log in to add money.</p><a class="pill acc" href="#login">Log in or sign up</a>`;
 const u=me(),bal=u.balance;
 if(V.ts==="proc")return `<div class="tank" style="--lvl:${lvl(bal)}%"><small>Confirming payment</small><b>${N(V.ta)}</b></div><p class="sub">Please wait…</p>`;
 if(V.ts==="ok")return `<div class="tank ok" style="--lvl:${lvl(V.from)}%" data-to="${lvl(bal)}"><small>New balance</small><b class="cnt">${V.hideBalance?balanceControl(bal):`<span data-from="${V.from}" data-to="${bal}">${N(V.from)}</span>`}</b></div><p class="sub">${N(V.ta)} added by ${esc(V.tm)}.</p><button class="pill acc" data-act="tdone">Done</button>`;
@@ -599,7 +626,7 @@ const chip=()=>S.user&&me()?`<div class="chips2"><span>🔥 ${me().streak||0}-da
 const badge=(k,n)=>{const c=k==="notes"?n:(k==="rew"&&S.user&&me()&&me().last!==today()?1:0);return c?`<em class="bdg">${c}</em>`:""};
 const cf=()=>`<div class="cf">${Array.from({length:18},(_,i)=>`<i style="--a:${i*20}deg"></i>`).join("")}${V.cl?`<b class="cfm">+${V.cl} points</b>`:""}</div>`;
 const APPS=[["shop","🛒","Shop"],["wal","💳","Top up"],["notes","🔔","Notices"],["con","👥","Contacts"],["rew","🏆","Rewards"],["act","🧾","Activity"],["prc","🏷️","Prices"],["ref","🎁","Refer"],["help","💬","Support"],["dev","💻","Dev"],["set","⚙️","Settings"],["terms","📄","Terms"]];
-const needLogin=t=>`<h3>${t}</h3><p class="sub">Log in to use this.</p><a class="pill acc" href="#signup">Sign up or log in</a>`;
+const needLogin=t=>`<h3>${t}</h3><p class="sub">Log in to use this.</p><a class="pill acc" href="#login">Log in or sign up</a>`;
 const SCR={
 rew:()=>{if(!S.user)return needLogin("Rewards");const u=me(),p=pts(),k=lev(p),nx=LV[k+1],pc=nx?Math.round((p-LV[k][1])/(nx[1]-LV[k][1])*100):100,st=u.streak||0,ok=u.last!==today(),mine=S.orders.filter(o=>o.u===u.email);
 const B=[["🛒","First order",mine.length>=1],["🔟","10 orders",mine.length>=10],["🔥","7-day streak",st>=7],["💰","₦10k spent",mine.reduce((a,o)=>a+o.amt,0)>=10000],["🔒","PIN set",!!u.pin],["💳","First top-up",S.funds.some(f=>f.u===u.email&&f.amt>0)]];
@@ -620,9 +647,9 @@ const MS=[["m1","Make 3 purchases this week",3,30,u=>S.orders.filter(o=>o.u===u.
 const missions=()=>{const u=me();u.mc=u.mc||{};return `<h3 style="margin-top:16px;font-size:16px">Weekly missions</h3>${MS.map(m=>{const v=Math.min(m[4](u),m[2]),dn=u.mc[m[0]]===wk(),rd=v>=m[2]&&!dn;return `<div class="ms"><b>${m[1]}</b> <small>+${m[3]} pts</small><div class="bar"><i style="width:${Math.round(v/m[2]*100)}%"></i></div>${dn?"<small>Done this week ✓</small>":rd?`<button class="pill acc" data-act="msn" data-v="${m[0]}">Claim +${m[3]}</button>`:`<small>${v.toLocaleString("en-NG")} / ${m[2].toLocaleString("en-NG")}</small>`}</div>`}).join("")}`};
 function mission(id){const m=MS.find(x=>x[0]===id),u=me();if(!m||u.mc[id]===wk()||m[4](u)<m[2])return;u.mc[id]=wk();award(m[3]);V.fx=Date.now();V.cl=m[3];setTimeout(()=>{V.fx=0;V.cl=0;render()},1100);buzz();save()}
 Object.assign(SCR,{
-shop:()=>{if(!S.user)return needLogin("Shop");if(V.done)return `<h3>Order complete</h3><div class="note"><p>${esc(V.done)}</p></div><div class="row"><button class="pill acc" data-act="again">Buy again</button><button class="pill glass" data-act="app" data-v="act">Activity</button></div><div class="row"><button class="pill glass" data-act="sched" data-v="7">Repeat weekly</button><button class="pill glass" data-act="sched" data-v="30">Repeat monthly</button></div>`;PX="p";const f=form();PX="";return `<h3>Shop</h3>${svcTabs()}${f}${msg()}<button class="pill acc" data-act="pay">${payLabel()}</button>`},
+shop:()=>{if(V.done)return `<h3>Order complete</h3><div class="note"><p>${esc(V.done)}</p></div><div class="row"><button class="pill acc" data-act="again">Buy again</button><button class="pill glass" data-act="app" data-v="act">Activity</button></div><div class="row"><button class="pill glass" data-act="sched" data-v="7">Repeat weekly</button><button class="pill glass" data-act="sched" data-v="30">Repeat monthly</button></div>`;PX="p";const f=form();PX="";return `<h3>Shop</h3>${svcTabs()}${f}${msg()}${S.user?`<button class="mini-pay" data-act="pay">${ico("lock",16)} Purchase now · <span id="mini-price">${N(cost())}</span></button>`:'<button class="mini-pay" data-act="miniLogin">Log in to purchase</button>'}`},
 con:()=>{if(!S.user)return needLogin("Contacts");return `<h3>Contacts</h3><p class="sub">Save numbers you top up often. They show as quick buttons when you buy.</p><label for="bn">Name</label><input id="bn" maxlength="14" placeholder="Mum"><label for="bp">Phone number</label><input id="bp" inputmode="numeric" maxlength="11" placeholder="08012345678"><div class="pmsg">${esc(V.bm||"")}</div><button class="pill acc" data-act="benadd">Save contact</button>${(me().ben||[]).map((b,i)=>`<div class="note"><b>${esc(b.n)}</b> <small>${esc(b.p)}</small><div class="row" style="margin:6px 0 0"><button class="pill glass" data-act="benbuy" data-v="${i}">Buy for them</button><button class="pill glass" data-act="bendel" data-v="${i}">Remove</button></div></div>`).join("")}`}});
-function gate(){return `<div class="page"><div class="card glass narrow"><h2>Log in to continue</h2><p class="sub">You need an account to see this page.</p><div class="row"><a class="pill acc" href="#signup">Sign up or log in</a></div></div></div>`}
+function gate(){return `<div class="page"><div class="card glass narrow"><h2>Log in to continue</h2><p class="sub">You need an account to see this page.</p><div class="row"><a class="pill acc" href="#login">Log in or sign up</a></div></div></div>`}
 
 const API=[["api","API keys","Create and manage your key"],["docs","Endpoints","Every request you can make"],["examples","Code examples","Copy, paste and start selling"]];
 PAGES.docs=PAGES.examples=PAGES.api;
@@ -634,20 +661,39 @@ $("sheet").innerHTML=V.open==="sheet"?`<div class="sheet glass" role="dialog" ar
 $("burger").setAttribute("aria-expanded",V.open==="sheet");
 $("acct").innerHTML=S.user?`<span class="sub hs">${esc(S.user.name)}</span><button class="pill glass" data-act="logout">Log out</button>`:`<a class="pill acc" href="#signup">Sign up</a>`;
 const act=document.activeElement&&document.activeElement.id;try{$("app").innerHTML=PAGES[pg]();if(act&&$(act))$(act).focus()}catch(e){console.error(e)}try{rcWin()}catch(e){}drawPhone()}
-addEventListener("hashchange",()=>{V.msg="";V.open="";V.ph="";V.rc="";V.pn=null;V.done=null;{const h=location.hash.slice(1);if(h==="login"||h==="signup")V.mode=h}scrollTo(0,0);{const A=$("app");A.classList.remove("enter");void A.offsetWidth;A.classList.add("enter")}render()});addEventListener("keydown",e=>{if(V.pn){if(/^\d$/.test(e.key)){pkey(e.key);render()}else if(e.key==="Backspace"){V.pn.buf=V.pn.buf.slice(0,-1);render()}else if(e.key==="Escape"){V.pn=null;render()}return}if(e.key==="Escape"&&V.open){V.open="";render()}});
-document.addEventListener("input",e=>{const t=e.target,d=(t.value||"").replace(/\D/g,""),k=(t.id||"").replace(/^p(?=phone|amt|tgt|disco)/,"");if(k==="phone")V.phone=d;if(k==="amt")V.amt=d;if(k==="tgt")V.tgt=d;if(k==="disco")V.disco=+t.value;if(t.id==="fq"){V.fq=t.value;render()}if(/^p?bk$/.test(t.id)){V.bk=t.value;bkSum()}if(/^p?ba$/.test(t.id))V.ba=d;if(/^p?alp$/.test(t.id))V.alp=d;if(t.id==="tam")V.ta=d});
+addEventListener("hashchange",()=>{V.msg="";V.open="";V.ph=history.state?.phone?"home":"";V.rc="";V.pn=null;V.done=null;{const h=location.hash.slice(1);if(h==="login"||h==="signup")V.mode=h}scrollTo(0,0);{const A=$("app");A.classList.remove("enter");void A.offsetWidth;A.classList.add("enter")}render()});addEventListener("keydown",e=>{if(V.pn){if(/^\d$/.test(e.key)){pkey(e.key);render()}else if(e.key==="Backspace"){V.pn.buf=V.pn.buf.slice(0,-1);render()}else if(e.key==="Escape"){V.pn=null;render()}return}if(e.key==="Escape"&&V.open){V.open="";render()}});
+document.addEventListener("input",e=>{const t=e.target,d=(t.value||"").replace(/\D/g,""),k=(t.id||"").replace(/^p(?=phone|amt|tgt|disco)/,"");if(k==="phone")V.phone=d;if(k==="amt"){V.amt=d;if($("mini-price"))$("mini-price").textContent=N(cost())}if(k==="tgt")V.tgt=d;if(k==="disco")V.disco=+t.value;if(t.id==="fq"){V.fq=t.value;render()}if(/^p?bk$/.test(t.id)){V.bk=t.value;bkSum()}if(/^p?ba$/.test(t.id))V.ba=d;if(/^p?alp$/.test(t.id))V.alp=d;if(t.id==="tam")V.ta=d});
 document.addEventListener("change",e=>{const d=e.target.dataset&&e.target.dataset.price;if(d){const[n,i]=d.split("|");S.base[n][i][1]=Math.max(0,+e.target.value||0);syncPlans();alertCheck(n,S.base[n][i][0],S.base[n][i][1]);save();render()}});
 document.addEventListener("click",e=>{const b=e.target.closest("[data-act]");if(V.open&&(e.target.closest("a.mi")||!e.target.closest(".pop,.sheet,[data-act=pop],[data-act=sheet]"))){V.open="";render()}if(!b)return;const a=b.dataset.act,v=b.dataset.v;
 if(a==="net"){V.net=v;V.pi=0}
 if(a==="dtype"){requestAnimationFrame(()=>document.querySelectorAll(".data-types [aria-pressed=true]").forEach(el=>el.scrollIntoView({block:"nearest",inline:"nearest"})));if(DATA_TYPES.some(x=>x[0]===v))V.dataType=v;say("")}
 if(a==="balance"){V.hideBalance=!V.hideBalance;try{localStorage.setItem("gigaly-hide-balance",V.hideBalance?"1":"0")}catch(e){}}
-if(a==="plan")V.pi=+v;
-if(a==="svc"){V.svc=v;V.pi=0;say("")}
+if(a==="plan"){
+  V.pi=+v;
+  if(V.ph==="shop")requestAnimationFrame(()=>$("pphone")?.scrollIntoView({block:"center"}));
+}
+if(a==="svc"){
+  V.svc=v;V.pi=0;say("");
+  if(V.ph==="shop")requestAnimationFrame(()=>$("gphone").querySelector(".tabs [aria-pressed=true]")?.scrollIntoView({block:"nearest",inline:"nearest"}));
+}
 if(a==="goto"){V.svc=v;V.pi=0;say("");scrollTo({top:0,behavior:"smooth"})}
 if(a==="pop")V.open=V.open==="api"?"":"api";
 if(a==="sheet")V.open=V.open==="sheet"?"":"sheet";
 if(a==="theme")$("theme").click();
-if(a==="ph")V.ph=V.ph?"":"home";
+if(a==="miniLogin"){
+  V.ph="";
+  if(V.r==="login"&&history.state?.phone)history.back();
+  else {history.replaceState({gigasub:true},"","#login");render()}
+  return;
+}
+if(a==="ph"||a==="quickShop"){
+  if(V.pn?.busy||V.processing)return;
+  V.pn=null;
+  if(V.ph&&history.state?.phone){history.back();return}
+  if(!V.ph)history.pushState({phone:true,gigasub:true},"");
+  V.ph=V.ph?"":a==="ph"?"home":"shop";
+  if(a==="quickShop"){V.svc=v;V.dataType="standard";V.pi=0;V.done=null;say("")}
+}
 if(a==="app"){V.ph=v;V.ts="";if(v==="shop")V.done=null;if(v==="notes"){S.seen=S.notices.length;save()}}
 if(a==="post"){const t=($("nt").value||"").trim(),m=($("nm2").value||"").trim();if(!t||!m)say("Add a title and a message.");else{S.notices.push({id:Date.now(),t,m,d:new Date().toDateString().slice(0,10)});say("Announcement posted. Users see it in their phone.",1);save()}}
 if(a==="delnote"){S.notices=S.notices.filter(n=>String(n.id)!==v);say("");save()}
@@ -682,7 +728,7 @@ if(a==="pl"){const[k,d]=v.split("|"),P=V.pl||plIn();P[k]=Math.max(0,Math.min(12,
 if(a==="plbuy"){const b=plBest();if(b){V.net=b.n;V.pi=b.i;V.svc="data";V.done=null;if(V.ph)V.ph="shop";else go("data")}}
 if(a==="memoadd"){const t=($("mt").value||"").trim();if(t){S.memo.unshift(t);S.memo=S.memo.slice(0,30);memoSave()}}
 if(a==="memodel"){S.memo.splice(+v,1);memoSave()}
-if(a==="qb"){V.svc=v;V.pi=0;V.done=null;V.msg="";V.ph="shop"}
+if(a==="qb"){V.svc=v;V.dataType="standard";V.pi=0;V.done=null;V.msg="";V.ph="shop"}
 if(a==="msn")mission(v);
 if(a==="wall"){S.wall=+v;try{localStorage.setItem("gigaly-wall",v)}catch(e){}}
 if(a==="benadd"){const n=($("bn").value||"").trim(),p=($("bp").value||"").replace(/\D/g,"");if(!n||!/^0[789][01]\d{8}$/.test(p))V.bm="Enter a name and a valid 11-digit number.";else{const u=me();u.ben=(u.ben||[]).filter(b=>b.p!==p);u.ben.push({n,p});if(u.ben.length>8)u.ben.shift();V.bm="";save();toast("Contact saved")}}
@@ -707,7 +753,11 @@ if(a==="tpay"){V.ts="proc";V.tm=v;const n=+V.ta;setTimeout(()=>{const u=S.user&&
 if(a==="amt")V.amt=v;
 if(a==="kind")V.kind=v;
 if(a==="again"){V.done=null;V.phone="";V.tgt="";V.amt=""}
-if(a==="mode"){V.mode=v||(V.mode==="signup"?"login":"signup");say("")}
+if(a==="mode"){
+  if(v===V.mode)return;
+  if(v==="login"&&history.state?.fromLogin){history.back();return}
+  go(v||(V.mode==="signup"?"login":"signup"));return
+}
 if(a==="logout"){S.user=null;save();go("buy")}
 if(a==="auth"){const em=($("em").value||"").trim().toLowerCase(),pw=$("pw").value,nm=$("nm")?$("nm").value.trim():"";
 if(!/^\S+@\S+\.\S+$/.test(em))say("Enter a valid email address.");
@@ -741,7 +791,7 @@ PAGES["refund-policy"]=()=>`<article class="page narrow"><h1>Refund Policy</h1>
 PAGES.data=PAGES.airtime=PAGES.pins=PAGES.power=PAGES.tv=svcPage;
 PAGES.buy=()=>{const u=S.user&&me(),last=u&&S.orders.filter(o=>o.u===u.email).slice(-1)[0],nt=S.notices[S.notices.length-1];
 return `<div class="page">${u?`<div class="hello"><h1>${greet()}, ${esc(u.name)}</h1><p class="sub">What would you like to do today?</p></div><div class="hgrid"><div class="card glass"><span class="sub">Wallet balance</span><b class="bal">${balanceControl(u.balance)}</b><div class="row" style="margin:0"><a class="pill acc add-money-glow" href="#wallet">${ico("plus",16)} Add money</a><a class="pill glass" href="#rewards">${ico("trophy",16)} ${LV[lev(pts())][0]} · ${pts()} pts</a></div></div><div class="card glass"><span class="sub">Last order</span>${last?`<b>${esc(last.net)} ${esc(last.plan)}</b><span class="sub">${N(last.amt)} · ${esc(last.phone)}</span><div class="row" style="margin:4px 0 0"><button class="pill glass" data-act="redo" data-v="${esc(last.id)}">Buy again</button></div>`:`<b>No orders yet</b><span class="sub">Pick a service below to start.</span>`}</div><div class="card glass"><span class="sub">${nt?"Latest notice":"Daily tip"}</span>${nt?`<b>${esc(nt.t)}</b><span class="sub">${esc(nt.m)}</span>`:`<span class="sub">${esc(TIPS[Math.floor(Date.now()/864e5)%TIPS.length])}</span>`}</div></div>`:`<div class="hero2"><span class="eyebrow">Data · Airtime · Bills · Pins</span><h1>Everything you top up, in one place.</h1><p class="lead">Fund your wallet once. Pay for data, airtime, electricity, cable TV and exam pins in seconds.</p><div class="row"><a class="pill acc big" href="#signup">Create free account</a><a class="pill glass big" href="#login">Log in</a></div></div>`}<h3 class="sech">Services</h3><div class="tiles home-services">${SV2.map(s=>tile(s[0],s[1],s[2],s[3],s[4],S.cfg.off[SM[s[0]]])).join("")}</div></div>`};
-PAGES.signup=PAGES.login=()=>{const s=V.mode==="signup";return `<div class="auth"><div class="brandp glass"><div class="logo"><img src="/brand/gigaly-mark.svg" alt="" width="36" height="36"><span>GIGA<i>SUB</i></span></div><h2>One wallet for everything you top up</h2><ul><li>${ico("check",18)}Data, airtime, bills and exam pins</li><li>${ico("check",18)}PIN-protected payments</li><li>${ico("check",18)}Rewards on every order</li></ul></div><div class="card glass formp"><div class="seg" role="group" aria-label="Account"><button data-act="mode" data-v="login" aria-pressed="${!s}">Log in</button><button data-act="mode" data-v="signup" aria-pressed="${s}">Create account</button></div><h2 style="margin-bottom:4px">${s?"Join GIGASUB":"Welcome back"}</h2><p class="sub">${s?"Create your account in under a minute.":"Log in to your wallet and orders."}</p>${s?`<label for="nm">Full name</label><input id="nm" autocomplete="name">`:""}<label for="em">Email</label><input id="em" type="email" autocomplete="email"><label for="pw">Password</label><div class="pwrow"><input id="pw" type="password" autocomplete="${s?"new-password":"current-password"}"><button type="button" class="eye" data-act="eye" aria-label="Show or hide password">${ico("eye",18)}</button></div>${msg()}<button class="buy" data-act="auth">${s?"Create account":"Log in"}</button>${s?`<p class="sub" style="font-size:13px;margin-top:10px">By creating an account you agree to the <a href="#terms" style="color:var(--acc)">Terms</a>.</p>`:`<div class="row"><button class="pill glass" data-act="forgot">Forgot password?</button></div>`}</div></div>`};
+PAGES.signup=PAGES.login=()=>{const s=V.mode==="signup";return `<div class="auth"><div class="brandp glass"><div class="logo"><img src="/brand/gigaly-mark.svg" alt="" width="36" height="36"><span>GIGA<i>SUB</i></span></div><h2>One wallet for everything you top up</h2><ul><li>${ico("check",18)}Data, airtime, bills and exam pins</li><li>${ico("check",18)}PIN-protected payments</li><li>${ico("check",18)}Rewards on every order</li></ul></div><div class="card glass formp"><div class="seg" role="group" aria-label="Account"><button data-act="mode" data-v="login" aria-pressed="${!s}">Log in</button><button data-act="mode" data-v="signup" aria-pressed="${s}">Create account</button></div><h2 style="margin-bottom:4px">${s?"Join GIGASUB":"Welcome back"}</h2><p class="sub">${s?"Create your account in under a minute.":"Log in to your wallet and orders."}</p>${s?`<label for="nm">Full name</label><input id="nm" autocomplete="name">`:""}<label for="em">Email</label><input id="em" type="email" autocomplete="email"><label for="pw">Password</label><div class="pwrow"><input id="pw" type="password" autocomplete="${s?"new-password":"current-password"}"><button type="button" class="eye" data-act="eye" aria-label="Show or hide password">${ico("eye",18)}</button></div>${msg()}<button class="buy" data-act="auth">${s?"Create account":"Log in"}</button>${s?`<p class="sub" style="font-size:13px;margin-top:10px">By creating an account you agree to the <a href="#terms" style="color:var(--acc)">Terms</a>.</p>`:`<div class="row"><button class="pill glass" data-act="forgot">Forgot password?</button></div>`}<div class="row"><button class="pill glass" data-act="quickShop" data-v="data">${ico("phone",17)} Buy Data on mini-phone</button><a href="#buy">Browse services</a></div></div></div>`};
 PAGES.help=()=>`<div class="page"><h2 style="margin-bottom:14px">Help</h2><div class="split"><div>${FAQ.map(f=>`<details class="faq glass"><summary>${f[0]}</summary><p class="sub">${f[1]}</p></details>`).join("")}</div><div class="card glass"><h3 style="margin-bottom:6px">Need a hand?</h3><p class="sub">Send your order ID and we will check it.</p>${supportLinks()}<h3 style="margin:16px 0 6px">How it works</h3><p class="sub">1. Create an account. 2. Add money to your wallet. 3. Pick a service, enter the number and approve with your PIN.</p><div class="row"><a class="pill glass" href="#terms">Terms</a><a class="pill glass" href="#about">About</a></div></div></div></div>`;
 PAGES.rewards=gated(()=>MT("Rewards",SCR.rew()));PAGES.insights=gated(()=>MT("Insights",SCR.ins()));PAGES.contacts=gated(()=>MT("Contacts",SCR.con()));PAGES.auto=gated(()=>MT("Auto-buy",SCR.auto()));
 PAGES.planner=()=>MT("Data planner",SCR.plan());PAGES.calc=()=>MT("Calculator",SCR.calc());PAGES.memo=()=>MT("Memo",SCR.memo());PAGES.prices=()=>MT("Prices",SCR.prc());PAGES.settings=()=>MT("Settings",SCR.set());
@@ -780,11 +830,18 @@ calc:()=>{const k=["C","±","%","÷","7","8","9","×","4","5","6","−","1","2",
 memo:()=>`<div class="madd"><input id="mt" maxlength="120" placeholder="Write a quick note" aria-label="New note"><button class="pill acc" data-act="memoadd">Add</button></div>${S.memo.length?S.memo.map((m,i)=>`<div class="note"><p style="color:inherit">${esc(m)}</p><button class="pill glass" data-act="memodel" data-v="${i}">Delete</button></div>`).join(""):"<p class='sub'>No notes yet. They stay private on this device.</p>"}`,
 ins:()=>{if(!S.user)return needLogin("Insights");const em=S.user.email,mo=today().slice(0,7),all=S.orders.filter(o=>o.u===em),mine=all.filter(o=>(o.d||"").startsWith(mo)),L=mine.length?mine:all,tot=L.reduce((a,o)=>a+o.amt,0),m={};L.forEach(o=>{const k=o.net in C?(o.plan==="Airtime"?"Airtime":"Data"):o.net;m[k]=(m[k]||0)+o.amt});const e=Object.entries(m).sort((a,b)=>b[1]-a[1]),mx=Math.max(1,...e.map(x=>x[1])),nets={};L.forEach(o=>{if(o.net in C)nets[o.net]=(nets[o.net]||0)+1});const tn=Object.entries(nets).sort((a,b)=>b[1]-a[1])[0];
 return `<p class="sub">${mine.length?"This month":"All time"}</p><div class="big2">${N(tot)}</div><p class="sub">${L.length} order${L.length===1?"":"s"}${L.length?" · average "+N(Math.round(tot/L.length)):""}${tn?" · favourite network "+tn[0]:""}</p>${e.length?e.map(x=>`<div class="bar2"><span>${esc(x[0])}</span><i style="width:${Math.round(x[1]/mx*100)}%"></i><b>${N(x[1])}</b></div>`).join(""):"<p class='sub'>Your spending shows up here after your first order.</p>"}`}});
+// Keep the open bundle list within the phone's usable screen.
+$("gphone").addEventListener("toggle",e=>{
+  const picker=e.target;
+  if(!picker.open||!picker.matches(".bundle-picker"))return;
+  const screen=picker.closest(".scr");
+  screen.scrollTop+=picker.getBoundingClientRect().top-screen.getBoundingClientRect().top-12;
+},true);
 const phHome=()=>{const u=S.user&&me(),n=unread();const ic=a=>`<button class="app" data-act="app" data-v="${a[0]}"><i style="background:${gr(a[2])};position:relative">${ico(a[1],24)}${badge(a[0],n)}</i><span>${a[3]}</span></button>`;
-return `<div class="clk">${greet()}${u?", "+esc(u.name):""}</div><div class="widgets">${u?`<div class="wid"><span>${ico("wallet",14)} Wallet</span><b>${balanceControl(u.balance)}</b><button class="pill acc add-money-glow" data-act="app" data-v="wal">${ico("plus",14)} Add</button></div><div class="wid"><span>${ico("flame",14)} Streak</span><b>${u.streak||0} days</b>${u.last!==today()?`<button class="pill glass" data-act="claim">Claim</button>`:"<small>Claimed today</small>"}</div>`:`<div class="wid" style="grid-column:1/-1"><span>Welcome</span><b>Log in to start</b><a class="pill acc" href="#signup">Sign up</a></div>`}</div><div class="agrid">${PG.map(ic).join("")}</div>${tip()}<div style="height:104px"></div>`};
+return `<div class="clk">${greet()}${u?", "+esc(u.name):""}</div><div class="mini-actions"><button data-act="qb" data-v="data">${ico("zap",18)}Buy Data</button><button data-act="qb" data-v="airtime">${ico("phone",18)}Buy Airtime</button></div><div class="widgets">${u?`<div class="wid"><span>${ico("wallet",14)} Wallet</span><b>${balanceControl(u.balance)}</b><button class="pill acc add-money-glow" data-act="app" data-v="wal">${ico("plus",14)} Add</button></div><div class="wid"><span>${ico("flame",14)} Streak</span><b>${u.streak||0} days</b>${u.last!==today()?`<button class="pill glass" data-act="claim">Claim</button>`:"<small>Claimed today</small>"}</div>`:`<div class="wid" style="grid-column:1/-1"><span>Welcome</span><b>Log in to start</b><a class="pill acc" href="#signup">Sign up</a></div>`}</div><div class="agrid">${PG.map(ic).join("")}</div>${tip()}<div style="height:104px"></div>`};
 const sti=`<svg width="17" height="11" viewBox="0 0 17 11" fill="currentColor"><rect y="7" width="3" height="4" rx="1"/><rect x="4.5" y="5" width="3" height="6" rx="1"/><rect x="9" y="2.5" width="3" height="8.5" rx="1"/><rect x="13.5" width="3" height="11" rx="1"/></svg><svg width="16" height="11" viewBox="0 0 16 11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M1 4a10 10 0 0 1 14 0M3.5 6.8a6.5 6.5 0 0 1 9 0M6 9.4a3 3 0 0 1 4 0"/></svg><svg width="26" height="12" viewBox="0 0 26 12"><rect x=".5" y=".5" width="22" height="11" rx="3.5" fill="none" stroke="currentColor" opacity=".5"/><rect x="2" y="2" width="17" height="8" rx="2" fill="currentColor"/><rect x="24" y="4" width="2" height="4" rx="1" fill="currentColor" opacity=".5"/></svg>`;
 function drawPhone(){const el=$("gphone"),n=unread();document.body.classList.toggle("phopen",!!V.ph);
-if(!V.ph){el.innerHTML=`<button class="pill acc fab" data-act="ph" aria-label="Open phone">${ico("phone",18)}<span>Phone</span>${n?`<span class="bdg">${n}</span>`:""}</button>`;V._ls="";return}
+if(!V.ph){el.innerHTML=`<button class="pill acc fab" data-act="ph" aria-label="Mini shop · Buy data or airtime">${ico("phone",18)}<span>Mini shop</span>${n?`<span class="bdg">${n}</span>`:""}</button>`;V._ls="";return}
 const s=V.ph,app=PA.concat(PG).find(a=>a[0]===s),anim=V._ls!==s;V._ls=s;let body;
 try{body=s==="home"?phHome():`<div class="ah"><button class="back" data-act="app" data-v="home" aria-label="Back">${ico("back",18)}</button><b>${app?app[3]:""}</b></div><div class="av${anim?" anim":""}">${(SCR[s]||SCR.notes)("p")}</div>`}
 catch(e){console.error(e);body=`<div class="ah"><button class="back" data-act="app" data-v="home" aria-label="Back">${ico("back",18)}</button><b>Oops</b></div><p class="sub">Something went wrong. Tap back and try again.</p>`}
@@ -793,7 +850,41 @@ const pn=V.pn?pinHtml().replace('class="rcw"','class="rcw pinin"'):"";
 el.innerHTML=`<div class="phone" role="dialog" aria-label="GIGASUB phone" data-w="${S.wall||0}"><div class="pin"><div class="scr">${body}</div><div class="pisl"></div><div class="pst"><span>${new Date().toTimeString().slice(0,5)}</span><span class="sti">${sti}</span></div>${dk}<button class="phi" data-act="app" data-v="home" aria-label="Home"></button>${pn}${V.fx?cf():""}</div><button class="pclose" data-act="ph" aria-label="Close phone">${ico("x",16)}</button></div>`;
 const tk=el.querySelector(".tank.ok");if(tk&&!tk._a){tk._a=1;requestAnimationFrame(()=>requestAnimationFrame(()=>tk.style.setProperty("--lvl",tk.dataset.to+"%")));const c=el.querySelector(".cnt");if(c){const f=+c.dataset.from,g=+c.dataset.to,t0=performance.now(),run=t1=>{const k=Math.min(1,(t1-t0)/1000);c.textContent=N(Math.round(f+(g-f)*(1-Math.pow(1-k,3))));if(k<1)requestAnimationFrame(run)};requestAnimationFrame(run)}}}
 function processingWin(){const el=$("processing");if(!el)return;el.setAttribute("aria-hidden",V.processing?"false":"true");el.innerHTML=V.processing?`<div class="processing-card"><img class="processing-logo" src="/brand/gigaly-mark.svg" alt="" width="54" height="54"><span>Processing your order</span><small>Please keep GIGASUB open while we confirm it.</small></div>`:""}
-function render(){const r=location.hash.slice(1)||"buy",pg=PAGES[r]?r:"buy";syncPlans();V.r=pg;if(SM[pg])V.svc=SM[pg];
+// Seed one return destination for direct entries. Never add entries on Back or refresh.
+let entered=false;
+function route(){
+  const hash=location.hash.slice(1);
+  let pg=Object.hasOwn(PAGES,hash)?hash:(S.user?"buy":"login");
+  if(!document.body.classList.contains("auth-loading")){
+    if(S.user && ["login","signup"].includes(pg))pg="buy";
+    if(!S.user && ["wallet","settings","activity","admin","rewards"].includes(pg))pg="login";
+    if(!entered && !history.state?.gigasub && !history.state?.phone && !/[?&](reference|korapay|code|notification)=/.test(location.search)){
+      const fallback=pg==="signup"?"login":["buy","login"].includes(pg)?"services":"buy";
+      history.replaceState({gigasub:true},"","#"+fallback);
+      history.pushState({gigasub:true,fromLogin:pg==="signup"},"","#"+pg);
+    }else if(hash!==pg || !history.state){
+      history.replaceState(history.state||{gigasub:true,fromLogin:pg==="signup"&&V.r==="login"},"","#"+pg);
+    }
+    entered=true;
+  }
+  const auth=pg==="login"||pg==="signup";
+  if(auth)V.mode=pg;
+  document.body.classList.toggle("account-entry",auth);
+  return pg;
+}
+PAGES.services=()=>`<div class="page"><h2>Services</h2><div class="tiles home-services">${SV2.map(s=>tile(s[0],s[1],s[2],s[3],s[4],S.cfg.off[SM[s[0]]])).join("")}</div><a class="pill glass" href="#buy">Home</a></div>`;
+addEventListener("popstate",()=>{
+  V.open="";V.pn=null;V.cf=null;V.sheet="";V.rc="";
+  V.ph=history.state?.phone?"home":"";
+  if($("desk").open)$("desk").close();
+  if(location.hash==="#"+V.r)render();
+});
+function render(){const pg=route();syncPlans();V.r=pg;
+$("app").inert=!!V.ph;
+if(SM[pg]&&!V.ph){
+  if(V.svc!==SM[pg]){V.pi=0;V.done=null;say("")}
+  V.svc=SM[pg];
+}
 const ad=S.user&&S.user.role==="admin",cur=t=>t===pg?'aria-current="page"':"",inApi=API.some(a=>a[0]===pg);
 const L=(h,i,t)=>`<a href="#${h}" ${cur(h)}>${ico(i,18)}<span>${t}</span></a>`;
 const apiLinks=()=>API.map(a=>`<a class="mi" href="#${a[0]}" ${cur(a[0])}><b>${a[1]}</b><span>${a[2]}</span></a>`).join("");
@@ -801,10 +892,10 @@ $("menu").innerHTML=L("buy","home","Home")+L("wallet","wallet","Wallet")+L("rewa
 const M=(h,i,t,d)=>`<a class="mi" href="#${h}" ${cur(h)}><b>${t}</b><span>${d}</span></a>`;
 $("sheet").innerHTML=V.open==="sheet"?`<div class="sheet glass" role="dialog" aria-label="Menu">${M("activity","receipt","Activity","Orders and receipts")}${M("tools","grid","Tools","Planner, calculator, memo and more")}${M("help","help","Help","FAQ and support")}<p class="gl">API for resellers</p>${apiLinks()}${ad?M("admin","shield","Admin","Prices, users and orders"):""}${M("settings","cog","Settings","Theme, PIN, vibration")}${M("terms","file","Terms and privacy","How we handle your money")}<button class="mi" data-act="install"><b>Install app</b><span>Add GIGASUB to your home screen</span></button><button class="mi" data-act="theme"><b>Switch theme</b><span>Light or dark</span></button>${S.user?`<button class="mi" data-act="logout"><b>Log out</b><span>${esc(S.user.email)}</span></button>`:""}</div>`:"";
 $("burger").setAttribute("aria-expanded",V.open==="sheet");
-$("tabbar").innerHTML=`<a href="#buy" ${cur("buy")}>${ico("home",22)}<span>Home</span></a><a href="#wallet" ${cur("wallet")}>${ico("wallet",22)}<span>Wallet</span></a><button class="tphone" data-act="ph" aria-label="Open phone">${ico("phone",24)}</button><a href="#rewards" ${cur("rewards")}>${ico("trophy",22)}<span>Rewards</span></a><button data-act="sheet" aria-label="More">${ico("more",22)}<span>More</span></button>`;
+$("tabbar").innerHTML=`<a href="#buy" ${cur("buy")}>${ico("home",22)}<span>Home</span></a><a href="#wallet" ${cur("wallet")}>${ico("wallet",22)}<span>Wallet</span></a><button class="tphone" data-act="ph" aria-label="Mini shop · Buy data or airtime">${ico("phone",24)}</button><a href="#rewards" ${cur("rewards")}>${ico("trophy",22)}<span>Rewards</span></a><button data-act="sheet" aria-label="More">${ico("more",22)}<span>More</span></button>`;
 $("acct").innerHTML=S.user?`<a class="av2" href="#settings" aria-label="Settings">${esc((S.user.name||"?").trim().charAt(0).toUpperCase())}</a><button class="pill glass lo" data-act="logout" aria-label="Log out">${ico("out",18)}<span>Log out</span></button>`:`<a class="pill glass" href="#login">Log in</a><a class="pill acc" href="#signup">Sign up</a>`;
 const act=document.activeElement&&document.activeElement.id;
-try{$("app").innerHTML=PAGES[pg]();if(act&&$(act)){const e=$(act);e.focus();try{e.setSelectionRange(e.value.length,e.value.length)}catch(_){}}}catch(e){console.error(e)}try{rcWin2()}catch(e){}try{cfWin()}catch(e){}try{processingWin()}catch(e){}try{drawPhone()}catch(e){console.error(e)}}
+try{if(!V.ph)$("app").innerHTML=PAGES[pg]();if(act&&$(act)){const e=$(act);e.focus();try{e.setSelectionRange(e.value.length,e.value.length)}catch(_){}}}catch(e){console.error(e)}try{rcWin2()}catch(e){}try{cfWin()}catch(e){}try{processingWin()}catch(e){}try{drawPhone()}catch(e){console.error(e)}}
 Object.assign(IC,{bulk:"M12 3l9 5-9 5-9-5zM3 13l9 5 9-5M3 17.5l9 5 9-5"});
 try{S.rm=localStorage.getItem("gigaly-rm")!=="0"}catch(e){S.rm=true}
 const bkNums=()=>[...new Set((V.bk||"").split(/[\s,;]+/).map(x=>x.replace(/\D/g,"")).filter(Boolean))];

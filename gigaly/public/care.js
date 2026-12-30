@@ -7,29 +7,42 @@ export function openDesk({mode,api,sb,presence,load}) {
   const date = t=>new Date(t).toLocaleString();
   const button = (op,label)=>`<button class="pill glass" type="button" data-op="${op}">${label}</button>`;
   const message = text=>{ if (!stopped) status.textContent=text; };
-  const showChat = data=>{
+  let customer="", messages=[], more=false;
+  function paintLog(prepend=false) {
+    const log=$("desk-log"), height=log.scrollHeight, top=log.scrollTop;
+    const bottom=height-log.clientHeight-top<32;
+    log.innerHTML=(more?button("older","Earlier messages"):"")+(
+      messages.map(m=>`<p class="${m.staff===staff?"mine":""}">${esc(m.body)}<small>${date(m.created_at)}</small></p>`).join("")||"<p>How can we help?</p>");
+    if(prepend) log.scrollTop=top+log.scrollHeight-height;
+    else if(bottom) log.scrollTop=log.scrollHeight;
+  }
+  function showChat(data) {
     presence(data);
-    if (!$("desk-log")) {
-      root.innerHTML=`${staff?'<div id="staff-controls"></div><label for="peer">Conversations</label><select id="peer"></select>':""}
-        <div id="desk-state" class="sub"></div><div role="log" aria-label="Messages" id="desk-log"></div>
-        <form id="desk-compose"><label for="desk-text">Message · never send a PIN or password</label>
-        <textarea id="desk-text" rows="2" required maxlength="1200"></textarea>
-        <div class="row"><button class="pill acc">Send</button>${staff?button("close","Resolve"):""}</div></form>
-        ${button("refresh","Refresh")}`;
+    if (!$("desk-state")) {
+      root.innerHTML=`${staff?'<div class="row" id="staff-controls"></div>':""}
+        <div id="desk-state" class="sub"></div><div id="inbox"></div>
+        <div id="thread"><div role="log" aria-label="Messages" id="desk-log"></div>
+        <form id="desk-compose"><textarea id="desk-text" aria-label="Message" placeholder="Write a message…" rows="1" required maxlength="1200"></textarea>
+        <button class="pill acc">Send</button></form></div>`;
     }
-    if (staff) {
-      $("staff-controls").innerHTML=button("toggle",active?"Go offline":"Go online");
+    const inbox=staff&&!peer;
+    $("thread").hidden=inbox;
+    if(staff){
+      $("staff-controls").innerHTML=inbox?button("toggle",active?"Go offline":"Go online"):
+        button("back","← Inbox")+button(data.closed?"reopen":"close",data.closed?"Reopen":"Resolve");
       const threads=data.threads||[];
-      $("peer").innerHTML='<option value="">'+(threads.length?"Choose a customer":"No conversations yet")+'</option>'+
-        threads.map(t=>`<option value="${esc(t.user_id)}" ${t.user_id===peer?"selected":""}>${t.unread?"● New · ":""}${esc(t.email)} · ${t.closed?"Resolved":"Open"}</option>`).join("");
-      $("desk-compose").hidden=!peer;
+      $("inbox").innerHTML=inbox?(threads.map(t=>`<button class="conversation glass" data-op="open" data-peer="${esc(t.user_id)}">
+        <b>${esc(t.email)}</b><small>${date(t.updated_at)} · ${t.closed?"Resolved":"Open"}${t.pending?" · "+t.pending+" unread":""}</small></button>`).join("")||"<p>No conversations here.</p>")+
+        `<div class="row">${page?button("prev","Previous"):""}${threads.length===25?button("next","Next"):""}</div>`:"";
     }
-    $("desk-state").textContent=(data.online?"Online":"Offline · leave a message or use WhatsApp")+
-      (peer||!staff ? (data.closed?" · Resolved. Sending reopens this chat.":" · Open"):"");
-    const log=$("desk-log"), bottom=log.scrollHeight-log.clientHeight-log.scrollTop<32;
-    log.innerHTML=(data.messages||[]).map(m=>`<p class="${m.staff?"reply":""}"><small>${m.staff?"Support":"Customer"} · ${date(m.created_at)}</small>${esc(m.body)}</p>`).join("")||"<p>No messages yet.</p>";
-    if (bottom) log.scrollTop=log.scrollHeight;
-  };
+    $("desk-state").textContent=inbox?(data.online?"Online":"Offline")+" · "+data.count+" unread":
+      (staff?customer:data.online?"Online":"Offline")+(data.closed?" · Resolved":"");
+    if(inbox)return;
+    const latest=data.messages||[];
+    if(!messages.length)more=latest.length===60;
+    messages=[...new Map([...messages,...latest].map(m=>[m.id,m])).values()];
+    paintLog();
+  }
   const showRefunds = ({rows})=>{
     const orders=S.orders.map(o=>[o.id,o.plan,o.amt,o.st]);
     const payments=(S.korapay?.history||[]).map(p=>[p.payment_ref,"KoraPay",p.amount,p.status]);
@@ -63,7 +76,7 @@ export function openDesk({mode,api,sb,presence,load}) {
     const target=peer;
     fetching=true;
     try {
-      const data=await call(chat?"read":"list",chat?{peer}:{page});
+      const data=await call(chat?"read":"list",chat?{peer,page}:{page});
       if (stopped || target!==peer) return;
       message("");
       if (chat) showChat(data); else showRefunds(data);
@@ -83,8 +96,10 @@ export function openDesk({mode,api,sb,presence,load}) {
         const summary=await call(on?"online":"offline");
         if (!stopped && active===on) {
           presence(summary);
+          if(!$("staff-controls"))return;
+          if (peer) return;
           $("staff-controls").innerHTML=button("toggle",on?"Go offline":"Go online");
-          $("desk-state").textContent=summary.online?"Online":"Offline";
+          $("desk-state").textContent=(summary.online?"Online":"Offline")+" · "+summary.count+" unread";
         }
       } catch { message("Presence unavailable. Check your connection."); }
     };
@@ -93,13 +108,14 @@ export function openDesk({mode,api,sb,presence,load}) {
   }
   function disconnect() {
     clearInterval(fallback);
+    clearInterval(presencePoll);
     if (channel) { const old=channel; channel=null; void sb.removeChannel(old); }
-    if (active) { presence(null); void availability(false); }
+    if (active) void availability(false);
   }
   function connect() {
     if (document.hidden || stopped) return disconnect();
     void refresh();
-    if (!chat || channel) return;
+    if (!chat || staff || channel) return;
     const current=sb.channel("support-"+Date.now());
     channel=current;
     current.on("postgres_changes",{event:"INSERT",schema:"public",table:"support_messages"},refresh)
@@ -110,7 +126,7 @@ export function openDesk({mode,api,sb,presence,load}) {
         else fallback=setInterval(refresh,15000);
       });
     // Presence expires even when nobody sends a message.
-    if (!staff) watchPresence();
+    watchPresence();
   }
   let presencePoll;
   function watchPresence(){
@@ -127,14 +143,6 @@ export function openDesk({mode,api,sb,presence,load}) {
       } catch { if (!stopped) presence(null); }
     },30000);
   }
-  root.onchange=e=>{
-    if (e.target.id!=="peer") return;
-    peer=e.target.value||null;
-    $("desk-text").value="";
-    $("desk-log").replaceChildren();
-    $("desk-compose").hidden=true;
-    void refresh();
-  };
   root.onsubmit=async e=>{
     e.preventDefault();
     const form=e.target, input=$("desk-text"), value=input.value.trim(), submit=form.querySelector("button");
@@ -162,6 +170,28 @@ export function openDesk({mode,api,sb,presence,load}) {
     const btn=e.target.closest("[data-op]");
     if (!btn) return;
     const op=btn.dataset.op;
+    if(op==="open"||op==="back"){
+      $("desk-alert").textContent="";
+      peer=btn.dataset.peer||null;
+      customer=btn.querySelector("b")?.textContent||"";
+      messages=[]; more=false;
+      root.replaceChildren();
+      message("Loading…");
+      return refresh();
+    }
+    if(op==="older"){
+      btn.disabled=true;
+      const target=peer;
+      try {
+        const result=await call("older",{peer,before:messages[0].id});
+        if(stopped||target!==peer)return;
+        const previous=result.messages||[];
+        more=previous.length===60;
+        messages=previous.concat(messages);
+        paintLog(true);
+      }catch(err){message(err.message);btn.disabled=false}
+      return;
+    }
     if (op==="toggle") return availability(!active);
     if (op==="next") page++;
     if (op==="prev") page--;
@@ -174,6 +204,11 @@ export function openDesk({mode,api,sb,presence,load}) {
     }
     btn.disabled=true;
     try {
+      if(chat){
+        const target=peer, data=await call(op,{peer});
+        if(!stopped && target===peer)showChat(data);
+        return;
+      }
       await call(op,{peer,ref,note});
       await refresh();
       if (!chat && !stopped) await load();
@@ -187,12 +222,12 @@ export function openDesk({mode,api,sb,presence,load}) {
   document.addEventListener("visibilitychange",visible);
   window.addEventListener("pagehide",disconnect);
   connect();
-  return ()=>{
+  return {refresh:chat?refresh:null,stop(){
     stopped=true;
     document.removeEventListener("visibilitychange",visible);
     window.removeEventListener("pagehide",disconnect);
     clearInterval(presencePoll);
     disconnect();
-    root.onclick=root.onchange=root.onsubmit=null;
-  };
+    root.onclick=root.onsubmit=null;
+  }};
 }

@@ -75,7 +75,7 @@ export async function changePushDevice(db, user, input) {
 }
 
 export async function sendPushBatch(db, rows, message, options, sender = webPush.sendNotification.bind(webPush)) {
-  const payload = JSON.stringify({ id: message.id, title: brandCopy(message.title), body: brandCopy(message.body), image: message.image });
+  const payload = JSON.stringify({ ...(message.support ? {support:true} : {}), id: message.id, title: brandCopy(message.title), body: brandCopy(message.body), image: message.image });
   const result = { accepted: 0, expired: 0, failed: 0 };
   for (let i = 0; i < rows.length; i += 10) {
     await Promise.all(rows.slice(i, i + 10).map(async row => {
@@ -161,4 +161,16 @@ export async function adminPush(db, user, input) {
   if (!claim) return problem(409, "This notification batch has already been started.");
   const result = await sendPushBatch(db, batch, campaign, options);
   return { ...result, next: more ? { id: campaign.id, cursor } : null };
+}
+
+// Chat alerts use opted-in staff devices only, never the public broadcast log.
+export async function notifySupport(db, event, send = sendPushBatch, options = pushOptions()) {
+  if (!options) return;
+  const {data:rows,error} = await devices(db)
+    .select("id,endpoint,auth,p256dh,vapid_key,profiles!inner(role,suspended)")
+    .eq("profiles.role","admin").eq("profiles.suspended",false).eq("vapid_key",options.publicKey);
+  if (error) throw error;
+  if (rows.length) await send(db,rows,{
+    title:"GIGASUB · "+event, body:"Open your support inbox to respond.", support:true
+  },options);
 }
