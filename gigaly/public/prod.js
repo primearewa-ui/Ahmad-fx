@@ -9,7 +9,7 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
     sb = supabase.createClient(cfg.url, cfg.anon);
   } catch (e) {
     document.body.classList.remove("auth-loading");
-    toast("Could not connect to Gigaly. Check your connection and refresh.");
+    toast("Could not connect to GIGASUB. Check your connection and refresh.");
     return;
   }
   const registration = "serviceWorker" in navigator
@@ -21,7 +21,7 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
   const pushRegistration = async () => {
     const registered = await registration;
     if (!registered?.pushManager) throw new Error("This device cannot use phone notifications here.");
-    if (!registered.active) throw new Error("Gigaly is finishing setup. Reopen the app and try again.");
+    if (!registered.active) throw new Error("GIGASUB is finishing setup. Reopen the app and try again.");
     return registered;
   };
   if (V.pushSupported) void pushRegistration().then(async r => {
@@ -40,7 +40,7 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
     e.preventDefault();
     installPrompt = e;
   });
-  window.addEventListener("appinstalled", () => { installPrompt = null; toast("Gigaly was installed."); });
+  window.addEventListener("appinstalled", () => { installPrompt = null; toast("GIGASUB was installed."); });
   let token = null, busy = false;
   const api = async (p, b) => {
     const r = await fetch("/api/" + p, { method: b ? "POST" : "GET",
@@ -180,7 +180,7 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
   const chatLinks = links => Array.isArray(links) ? links.filter(id=>ahmadLinks.has(id)) : [];
   PAGES.ask = gated(() => {
     if (!S.ahmad?.chat) return MT("Ask Ahmad", '<p>Chat is currently unavailable.</p>');
-    return MT("Ask Ahmad", `<p>Ask a general question or get help finding something in Gigaly.
+    return MT("Ask Ahmad", `<p>Ask a general question or get help finding something in GIGASUB.
       ${S.ahmad.buy ? '<a href="#ahmad">Buy with Agent</a>' : ""}</p>
       <p class="sub">${S.ahmadProvider === "gemini" ? "Google may use free-tier content to improve its products. " : ""}Leave out PINs, passwords and personal details. Check important answers.</p>
       <div class="ahmad-thread" aria-label="Conversation">${chat.turns.map(turn=>`<div class="note ahmad-turn"><b>${turn.role==="user"?"You":"Ahmad"}</b><p>${esc(turn.content)}</p>${turn.links?.length ? `<div class="row">${turn.links.map(id=>`<a class="pill acc" href="#${id}">${ahmadLinks.get(id)}</a>`).join("")}</div>` : ""}</div>`).join("")}</div>
@@ -215,7 +215,7 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
         <small>Recipient: ${esc(r.phone || "Enter on the next screen")}</small>
         ${r.service === "airtime" ? `<p>Amount: ${N(r.amount)}</p><button class="pill acc" data-act="ahmadAirtime">Review airtime</button>` :
         choices.length ? `<p>Choose a current bundle to review its price.</p>${choices.map(({plan,i})=>`<button class="pill glass" data-act="ahmadPlan" data-v="${i}">${esc(plan[0])} · ${N(plan[1])} · ${esc(plan[2]||"")}</button> `).join("")}` :
-        `<p>${r.bundleType ? `${esc(r.bundleType)} bundles aren’t configured in Gigaly yet.`
+        `<p>${r.bundleType ? `${esc(r.bundleType)} bundles aren’t configured in GIGASUB yet.`
           : (S.plans[r.network] || []).length && r.size ? `No ${esc(r.size.value)} ${esc(r.size.unit)} bundle is listed for ${esc(r.network)} right now.`
           : `No ${esc(r.network)} bundles are currently listed.`}</p>
         <button class="pill glass" data-act="ahmadBrowseData">Browse standard ${esc(r.network)} plans</button>`}</div>` : ""}`);
@@ -290,8 +290,8 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
         await installPrompt.prompt();
         const { outcome } = await installPrompt.userChoice;
         installPrompt = null;
-        if (outcome === "accepted") toast("Gigaly is installing.");
-        else toast("You can install Gigaly later from your browser menu.");
+        if (outcome === "accepted") toast("GIGASUB is installing.");
+        else toast("You can install GIGASUB later from your browser menu.");
       } else if (/iphone|ipad|ipod/i.test(navigator.userAgent)) {
         toast("Tap Share, then choose Add to Home Screen.");
       } else {

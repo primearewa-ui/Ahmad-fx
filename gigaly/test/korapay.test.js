@@ -27,6 +27,7 @@ test("hosted checkout, signed events and independent KoraPay charge/refund queri
     const ok=data=>Response.json({status:true,data});
     if(path==="charges/initialize"){
       assert.equal(row.payment_ref,body.reference);
+      assert.equal(body.description,"GIGASUB wallet funding");
       assert.equal(body.notification_url,cfg.origin+"/api/webhooks/korapay");
       assert.equal(body.customer.email,user.email);
       return ok({reference:body.reference,checkout_url:redirect});

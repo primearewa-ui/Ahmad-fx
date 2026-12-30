@@ -1,3 +1,4 @@
+import { brandCopy } from "../lib/brand.js";
 import { korapaySettings, korapaySetupIssues } from "../lib/korapay.js";
 import { networks, partnerEnabled } from "../lib/vtung.js";
 import { cachedPlans, environment } from "../lib/vtung-catalogue.js";
@@ -23,7 +24,7 @@ export default async function handler(req, res) {
     catch { plans[n] = []; vtuCatalogueError = true; }
   }));
   const out = { chat:chat.data, plans, user: null, orders: [], users: [], funds: [], sched: [], ahmad: ahmadAccess(u), ahmadProvider: u ? ahmadChatProvider() : null,
-    notices: (nt.data || []).map(n => ({ id: n.id, t: n.title, m: n.message, d: new Date(n.created_at).toDateString().slice(0, 10), at: n.created_at })),
+    notices: (nt.data || []).map(n => ({ id: n.id, t: brandCopy(n.title), m: brandCopy(n.message), d: new Date(n.created_at).toDateString().slice(0, 10), at: n.created_at })),
     cfg: { vtuCatalogue: partnerEnabled(), paystack: Boolean(process.env.PAYSTACK_SECRET_KEY), wa: "234168844131", dev: c.dev, bonus: +c.bonus || 0, ptv: +c.ptv || 0, rdisc: +c.rdisc || 0, rfee: +c.rfee || 0, off: JSON.parse(c.off || "{}") } };
   if (u) {
     if (u.role === "admin" && !u.suspended && partnerEnabled()) {
@@ -68,7 +69,7 @@ export default async function handler(req, res) {
       ben: (ct.data || []).map(x => ({ id: x.id, n: x.name, p: x.phone })), mc: Object.fromEntries((cl.data || []).map(x => [x.mission, x.week])),
       al: (al.data || []).map(x => ({ id: x.id, net: x.grp, plan: x.plan, price: +x.target, done: !x.active })) };
     out.rm = u.email_receipts !== false;
-    out.notices = out.notices.concat((un.data || []).map(x => ({ id: "u" + x.id, t: x.title, m: x.message, d: new Date(x.created_at).toDateString().slice(0, 10), at: x.created_at }))).sort((a, b) => new Date(a.at) - new Date(b.at));
+    out.notices = out.notices.concat((un.data || []).map(x => ({ id: "u" + x.id, t: brandCopy(x.title), m: brandCopy(x.message), d: new Date(x.created_at).toDateString().slice(0, 10), at: x.created_at }))).sort((a, b) => new Date(a.at) - new Date(b.at));
     out.users = isA ? (pr.data || []).map(p => p.id === u.id ? self : base(p)) : [self];
     out.sched = (sc.data || []).map(s => ({ id: s.id, label: s.label, days: s.every_days, next: s.next_run, last: s.last_status || "" }));
   }

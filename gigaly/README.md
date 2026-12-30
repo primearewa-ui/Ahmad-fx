@@ -1,4 +1,4 @@
-# Gigaly – data, airtime, bills, exam pins and recharge cards
+# GIGASUB – data, airtime, bills, exam pins and recharge cards
 
 Premium glass-style storefront (`public/`), small server (`api/`), database and logins (Supabase), payments (Paystack),
 optional email receipts (Resend), and your data supplier. Hosted on Vercel. No build step.
@@ -6,7 +6,7 @@ optional email receipts (Resend), and your data supplier. Hosted on Vercel. No b
 ## What is inside
 **Customers:** login / sign up (tabs) / forgot password, wallet, card top-up and **personal bank account number** (Paystack),
 data (100 MB up to 40 GB, with validity), airtime, WAEC/NECO/NABTEB/JAMB pins, electricity, cable TV, **recharge cards**
-(print up to 40 airtime vouchers on one sheet), **4-digit PIN on every purchase**, **premium receipts** (image with Gigaly stamp,
+(print up to 40 airtime vouchers on one sheet), **4-digit PIN on every purchase**, **premium receipts** (image with GIGASUB stamp,
 download/share/print, report a problem), bulk buy (50 numbers), price alerts, auto-buy, saved contacts, rewards (points, streak, levels,
 missions, badges), referral bonus, **reseller account** (pay less), tools (planner, calculator, memo, insights), confirm dialogs for sensitive actions,
 rich home page, Help/FAQ, theme and wallpaper remembered, installable on a phone.
@@ -73,7 +73,7 @@ Paystack must enable **Dedicated Virtual Accounts** on your business account (as
 and "Get my account number" shows a friendly message. I could not test this against Paystack from here, so check the response on first use.
 Paystack card and dedicated-account transfers are verified server-side; dedicated-account transfers can credit automatically when enabled.
 Manual OPay deposits require the customer to submit the exact amount and transaction reference, then an admin must verify and approve them.
-Customers can open **More > Install app** to install Gigaly where their browser supports it; on iPhone, use Share > Add to Home Screen.
+Customers can open **More > Install app** to install GIGASUB where their browser supports it; on iPhone, use Share > Add to Home Screen.
 
 ## Test before you launch (30 minutes)
 - [ ] Sign up, create PIN, top up (card, and bank transfer if enabled), balance rises

@@ -2,11 +2,11 @@
 
 # First live VTU.ng purchase
 
-The sandbox remains available for testing. If you choose a first live purchase instead, use your own Gigaly account and phone number. The code does not enable live mode or submit the purchase by itself.
+The sandbox remains available for testing. If you choose a first live purchase instead, use your own GIGASUB account and phone number. The code does not enable live mode or submit the purchase by itself.
 
-1. In the [VTU.ng Developer dashboard](https://developer.vtu.ng/docs), confirm approved Tier 2 or Tier 3 identity verification, an active Agent Tier, and access to live bill payments. Create a live secret key with bill read and write access and transaction read access. Fund the VTU.ng supplier wallet separately from your Gigaly wallet.
-2. Apply [vtung.sql](supabase/vtung.sql) after the existing Gigaly migrations. On an existing Gigaly database, run only this new migration.
-3. Set these variables on the Vercel Gigaly deployment you intend to use for the live test. Use the correct database for that deployment and keep its public deposit methods disabled until the order succeeds.
+1. In the [VTU.ng Developer dashboard](https://developer.vtu.ng/docs), confirm approved Tier 2 or Tier 3 identity verification, an active Agent Tier, and access to live bill payments. Create a live secret key with bill read and write access and transaction read access. Fund the VTU.ng supplier wallet separately from your GIGASUB wallet.
+2. Apply [vtung.sql](supabase/vtung.sql) after the existing GIGASUB migrations. On an existing GIGASUB database, run only this new migration.
+3. Set these variables on the Vercel GIGASUB deployment you intend to use for the live test. Use the correct database for that deployment and keep its public deposit methods disabled until the order succeeds.
 
 | Variable | Value |
 |---|---|
@@ -18,6 +18,6 @@ The sandbox remains available for testing. If you choose a first live purchase i
 | `CRON_SECRET` | Keep the existing server secret if using the scheduled live transaction reconciliation |
 
 4. Deploy this branch or merge it through the normal release process. Register a live VTU.ng webhook at the deployment's public HTTPS URL plus `/api/vtu-webhook`, using the same signing secret. Enable completed, failed, refunded, and cancelled events. Confirm that VTU.ng's test webhook gets a successful response before submitting an order.
-5. Fund only your Gigaly test customer account with the amount needed. Place one small airtime order to your own phone. Confirm actual delivery, that the order becomes **Successful**, and that the wallet is charged once. If it stays **Processing**, check the supplier transaction and webhook history. Do not submit the purchase again while it is pending. Test one data order after airtime succeeds.
+5. Fund only your GIGASUB test customer account with the amount needed. Place one small airtime order to your own phone. Confirm actual delivery, that the order becomes **Successful**, and that the wallet is charged once. If it stays **Processing**, check the supplier transaction and webhook history. Do not submit the purchase again while it is pending. Test one data order after airtime succeeds.
 
-Live VTU.ng fulfillment currently covers airtime and data. Other Gigaly services may need their own supplier integrations. Enter credentials directly in Vercel; do not paste them into chat or commit them.
+Live VTU.ng fulfillment currently covers airtime and data. Other GIGASUB services may need their own supplier integrations. Enter credentials directly in Vercel; do not paste them into chat or commit them.

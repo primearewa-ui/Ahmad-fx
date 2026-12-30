@@ -8,7 +8,7 @@ Apply `supabase/vtung-catalogue.sql` after `supabase/vtung.sql` in the intended 
 
 <!-- coderabbit-ai-generated-section:v1:bd96b0ff7430c6e3d77e67e8a8ef72bfbecfecc7d9d141cd1c1bc4cd6069d75d -->
 
-In the Gigaly admin panel, open **Data pricing & profit** and choose **Sync Supplier Plans**. The page reports counts of imported, new, changed and unavailable plans or a failure for each network, along with the last successful sync. The scheduled `/api/cron` refreshes the catalogue daily when `CRON_SECRET` is configured. Failed or invalid network responses retain the last stored catalogue. Empty successful responses mark old entries unavailable without deleting them. Sandbox and live catalogues are stored separately. Sandbox requests share a 10-per-minute budget; bulk purchases may need to be retried after a minute when that budget is exhausted.
+In the GIGASUB admin panel, open **Data pricing & profit** and choose **Sync Supplier Plans**. The page reports counts of imported, new, changed and unavailable plans or a failure for each network, along with the last successful sync. The scheduled `/api/cron` refreshes the catalogue daily when `CRON_SECRET` is configured. Failed or invalid network responses retain the last stored catalogue. Empty successful responses mark old entries unavailable without deleting them. Sandbox and live catalogues are stored separately. Sandbox requests share a 10-per-minute budget; bulk purchases may need to be retried after a minute when that budget is exhausted.
 
 <!-- /coderabbit-ai-generated:v1 -->
 

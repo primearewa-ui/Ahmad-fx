@@ -1,4 +1,4 @@
-const CACHE = "gigaly-shell-v5";
+const CACHE = "gigaly-shell-v6";
 const LOGOS = new Set(["/brand/gigaly-mark.svg", "/brand/gigaly-192.png", "/brand/gigaly-512.png", "/brand/gigaly-maskable-512.png",
   "/brand/gigaly-apple-180.png", "/logos/mtn.png", "/logos/airtel.png", "/logos/glo.jpeg", "/logos/9mobile.jpeg"]);
 const SHELL = ["/", "/manifest.webmanifest", "/prod.js", ...LOGOS];
@@ -36,9 +36,9 @@ self.addEventListener("push", event => {
   let image;
   try { if (new URL(payload?.image).protocol === "https:") image = payload.image; }
   catch { /* A photo is optional. */ }
-  const title = typeof payload?.title === "string" ? payload.title.slice(0, 60) : "Gigaly";
+  const title = typeof payload?.title === "string" ? payload.title.slice(0, 60) : "GIGASUB";
   const options = {
-    body: typeof payload?.body === "string" ? payload.body.slice(0, 200) : "Open Gigaly to see what's new.",
+    body: typeof payload?.body === "string" ? payload.body.slice(0, 200) : "Open GIGASUB to see what's new.",
     icon: "/brand/gigaly-192.png", tag: id ?? "gigaly", data: id, ...(image ? { image } : {})
   };
   event.waitUntil(self.registration.showNotification(title, options));
