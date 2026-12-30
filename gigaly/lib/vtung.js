@@ -20,22 +20,16 @@ export function partnerSettings() {
   return { base, key };
 }
 
-async function request(path, body, id, fetcher = fetch) {
+export async function partnerRequest(path, body, id, fetcher = fetch) {
   const { base, key } = partnerSettings();
-  for (let attempt = 0; ; attempt++) {
-    const response = await fetcher(base + path, {
-      method: body ? "POST" : "GET", headers: {
-        Authorization: "Bearer " + key, Accept: "application/json",
-        ...(body ? { "Content-Type": "application/json", "Idempotency-Key": id } : {})
-      }, body: body ? JSON.stringify(body) : undefined, redirect: "error", signal: AbortSignal.timeout(6500)
-    });
-    if (response.status !== 429 || attempt === 2) return { status: response.status, body: await response.json().catch(() => null) };
-    const header = response.headers.get("retry-after");
-    const retry = header ? (/^\d+$/.test(header) ? +header * 1000 : Date.parse(header) - Date.now()) : 0;
-    const delay = Math.max(250 * 2 ** attempt + Math.random() * 100, retry || 0);
-    if (delay > 1750) return { status: 429, body: await response.json().catch(() => null) };
-    await new Promise(resolve => setTimeout(resolve, delay));
-  }
+  const response = await fetcher(base + path, {
+    method: body ? "POST" : "GET", headers: {
+      Authorization: "Bearer " + key, Accept: "application/json",
+      ...(body ? { "Content-Type": "application/json", "Idempotency-Key": id } : {})
+    }, body: body ? JSON.stringify(body) : undefined, redirect: "error", signal: AbortSignal.timeout(6500)
+  });
+  // Leave retries to the next scheduled attempt; the provider also shares this key's limit.
+  return { status: response.status, body: await response.json().catch(() => null) };
 }
 
 const cache = new Map();
@@ -52,7 +46,7 @@ export async function catalogue(group) {
         diagnostic = { reason: "configuration", fields: issues };
         throw new Error();
       }
-      const {status, body} = await request("/bills/data-plans?network=" + networks[group]);
+      const {status, body} = await partnerRequest("/bills/data-plans?network=" + networks[group]);
       if (status !== 200) {
         diagnostic = { reason: "provider_http", status };
         throw new Error();
@@ -90,7 +84,7 @@ export async function catalogue(group) {
 
 export async function buyPartner(order, key) {
   const { svc, network, target, code, amount } = order;
-  const result = await request("/bills/" + svc, {
+  const result = await partnerRequest("/bills/" + svc, {
     network: networks[network], phone: target, ...(svc === "data" ? { variation_code: code } : { amount })
   }, key);
   if (result.body?.transaction) return { transaction: result.body.transaction };
@@ -117,7 +111,7 @@ export function validWebhook(raw, signature, secret) {
 export async function lookupPartner(ref, key) {
   if (!isLive()) return null; // VTU.ng does not persist sandbox transactions.
   const lookup = async path => {
-    const r = await request(path);
+    const r = await partnerRequest(path);
     return r.status === 200 ? r.body?.data : null;
   };
   return (ref && await lookup("/transactions/" + encodeURIComponent(ref))) ||

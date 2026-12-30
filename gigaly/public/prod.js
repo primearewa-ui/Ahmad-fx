@@ -51,10 +51,10 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
   };
   const load = async () => {
     const requestToken = token;
-    try { const j = await api("state"); if (requestToken !== token) return; S.user = j.user; S.ahmad = j.ahmad; S.ahmadProvider = j.ahmadProvider; S.orders = j.orders; S.users = j.users; S.funds = j.funds; S.sched = j.sched || []; S.opay = j.opay || null; S.monnify = j.monnify || null; S.rm = j.rm !== false;
-      const selected = S.plans[V.net]?.[V.pi]?.[0];
+    try { const j = await api("state"); if (requestToken !== token) return; S.user = j.user; S.ahmad = j.ahmad; S.ahmadProvider = j.ahmadProvider; S.orders = j.orders; S.users = j.users; S.funds = j.funds; S.sched = j.sched || []; S.opay = j.opay || null; S.vtuAdmin = j.vtuAdmin || null; S.monnify = j.monnify || null; S.rm = j.rm !== false;
+      const selected = S.plans[V.net]?.[V.pi]?.[0], selectedCode = S.plans[V.net]?.[V.pi]?.[5];
       S.plans = Object.assign({}, S.plans, j.plans);
-      if (j.cfg?.vtuCatalogue && V.svc === "data") V.pi = Math.max(0,S.plans[V.net].findIndex(p=>p[0]===selected)); S.notices = j.notices; S.cfg = Object.assign({}, S.cfg, j.cfg); }
+      if (j.cfg?.vtuCatalogue && V.svc === "data") V.pi = Math.max(0,S.plans[V.net].findIndex(p=>selectedCode ? p[5]===selectedCode : p[0]===selected)); S.notices = j.notices; S.cfg = Object.assign({}, S.cfg, j.cfg); }
     catch (e) { if (requestToken === token) { say("Could not refresh your account. Check your connection and try again."); toast("Could not refresh your account. Check your connection and try again."); } }
     render();
   };
@@ -74,7 +74,7 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
   const doBuy = async pin => {
     const pg = { data: V.net, exam: "Exam pins", tv: "Cable TV" }[V.svc], o = { svc: V.svc, net: V.net, pi: V.pi, plan: pg ? S.plans[pg][V.pi]?.[0] : undefined, phone: V.phone, tgt: V.tgt, amt: V.amt, disco: V.disco, kind: V.kind };
     if (pg && !o.plan) throw new Error("Choose an available bundle.");
-    if (V.svc === "data") o.quote = S.plans[pg][V.pi][1];
+    if (V.svc === "data") { o.quote = S.plans[pg][V.pi][1]; o.variation_code = S.plans[pg][V.pi][5]; }
     const j = await api("purchase", { ...o, pin });
     if (j.status && j.status !== "delivered") {
       V.pn = null; V.done = null; say(j.out, j.status === "pending"); toast(j.out); await load(); return;
@@ -86,7 +86,7 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
   const doBulk = async pin => {
     const { L } = bkTotal(), pl = bkPlan();
     if (!pl.g && !pl.plan) throw new Error("Choose an available bundle.");
-    const j = await api("me", { action: "bulk", pin, svc: pl.g ? "airtime" : "data", net: V.net, pi: V.pi, plan: pl.g ? undefined : pl.plan, amt: V.ba, numbers: L });
+    const j = await api("me", { action: "bulk", pin, svc: pl.g ? "airtime" : "data", net: V.net, pi: V.pi, plan: pl.g ? undefined : pl.plan, variation_code: pl.g ? undefined : S.plans[V.net][V.pi]?.[5], amt: V.ba, numbers: L });
     V.pn = null; V.bkres = j.results.map(r => [r.phone, r.status === "pending" ? "Processing" : r.ok ? "Sent" : r.msg]); fx(0); await load();
   };
   const doRcard = async pin => { const j = await api("purchase", { svc: "rcard", net: V.net, den: V.rcd || 100, qty: V.rcq || 5, pin }); V.pn = null; V.rcres = j.ref; fx(0); await load(); };
@@ -399,6 +399,19 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
     async dva() { await api("me", { action: "dva" }); await load(); },
     async copy(v) { try { await navigator.clipboard.writeText(v); toast("Copied"); } catch (e) { toast(v); } },
     credit: v => money("credit", v), debit: v => money("debit", v),
+    async vtuSync() {
+      const result = await api("admin",{action:"vtuSync"});
+      V.vtuSyncResult = Object.entries(result.groups).map(([n,r]) => n + ": " + (r.ok ? r.count + " plans, " + r.added + " new, " + r.changed + " changed, " + r.unavailable + " unavailable" : "sync failed")).join(" · ");
+      await load();
+    },
+    async vtuSave(v) {
+      const i = Number(v), p = S.vtuAdmin?.plans[i]; if (!p) throw new Error("Plan is unavailable.");
+      const checked = k => Boolean($("vtu-"+k+i)?.checked);
+      await api("admin",{action:"vtuPlan",network:p.network,code:p.variation_code,markupType:g("vtu-type"+i),markup:g("vtu-mark"+i),manual:g("vtu-manual"+i),
+        feePercentage:g("vtu-feep"+i),feeFixed:g("vtu-feef"+i),otherExpense:g("vtu-other"+i),active:checked("active"),bestValue:checked("best"),
+        popular:checked("popular"),recommended:checked("recommended"),featured:checked("featured")});
+      V.vtuSyncResult = "Plan settings saved."; await load();
+    },
     async susp(v) { const u = S.users[+v]; await api("admin", { action: "suspend", uid: u.id, value: !u.off }); V.cm = u.name + (u.off ? " restored." : " suspended."); await load(); },
     async pinreset(v) { const u = S.users[+v]; await api("admin", { action: "pinreset", uid: u.id }); V.cm = "PIN cleared for " + u.name + "."; await load(); },
     async benadd() { const n = g("bn"), p = g("bp").replace(/\D/g, "");
@@ -462,11 +475,38 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
       ${history.length ? `<h3>Recent OPay deposits</h3>${history.map(d => `<p><b>${depositMoney(d.amount)}</b> · ${esc({pending:"Pending review",approved:"Approved",rejected:"Rejected"}[d.status])}<br><small>${esc(d.transfer_ref)} · ${esc(depositDate(d.created_at))}</small></p>`).join("")}<button class="pill glass" data-act="opayRefresh">Refresh status</button>` : ""}</div>`;
   };
   AT.push(["opay", "OPay deposits"]);
+  AT.push(["vtu", "Data pricing & profit"]);
   const adminPage = PAGES.admin;
   PAGES.admin = () => {
     const h = adminPage();
     const { queue = [], queueError } = S.opay || {};
     const withPending = queue.length ? h.replace(">OPay deposits</button>", `>OPay deposits (${queue.length})</button>`) : h;
+    if (S.user?.role === "admin" && V.at === "vtu") {
+      const info = S.vtuAdmin, report = info?.report;
+      const val = x => x == null ? "" : esc(String(x));
+      const metric = (title,r) => `<div class="note"><b>${title}</b><br><small>Completed ${r.completed} · Processing ${r.pending} · Failed/refunded ${r.failed}</small><br>
+        Revenue ${N(r.revenue)} · Supplier cost ${N(r.supplier_cost)} · Gross ${N(r.gross_profit_known)} · Estimated net ${N(r.net_profit_known)}<br>
+        <small>Missing actual costs: ${r.unknown_cost}; missing fee estimates: ${r.unknown_expense}</small></div>`;
+      const sync = (info?.sync || []).map(x => `${esc(x.network)}: ${esc(new Date(x.completed_at).toLocaleString())} (${x.plan_count} plans; ${x.added_count} new, ${x.changed_count} changed, ${x.unavailable_count} unavailable)`).join(" · ");
+      const plans = (info?.plans || []).map((p,i) => `<details class="note"><summary><b>${esc(p.network)} ${esc(p.name)}</b> · ${N(p.price)} ${p.available ? "" : " · unavailable from supplier"}${p.active ? "" : " · disabled"}</summary>
+        <p class="sub">Supplier code: ${esc(p.variation_code)} · Cost: ${N(p.supplier_cost)} · Validity: ${esc(p.validity || "not supplied")}</p>
+        <label for="vtu-type${i}">Markup method</label><select id="vtu-type${i}"><option value="fixed" ${p.markup_type === "fixed" ? "selected" : ""}>Fixed amount (₦)</option><option value="percentage" ${p.markup_type === "percentage" ? "selected" : ""}>Percentage</option></select>
+        <label for="vtu-mark${i}">Markup</label><input id="vtu-mark${i}" type="number" min="0" step="0.01" value="${val(p.markup_value)}">
+        <label for="vtu-manual${i}">Manual selling price (leave blank for markup)</label><input id="vtu-manual${i}" type="number" min="0.01" step="0.01" value="${val(p.manual_price)}">
+        <label for="vtu-feep${i}">Estimated fee percentage</label><input id="vtu-feep${i}" type="number" min="0" max="100" step="0.01" value="${val(p.fee_percentage)}">
+        <label for="vtu-feef${i}">Estimated fixed fee (₦)</label><input id="vtu-feef${i}" type="number" min="0" step="0.01" value="${val(p.fee_fixed)}">
+        <label for="vtu-other${i}">Other estimated expense (₦)</label><input id="vtu-other${i}" type="number" min="0" step="0.01" value="${val(p.other_expense)}">
+        ${[["active","Enabled",p.active],["best","Best value",p.best_value],["popular","Popular",p.popular],["recommended","Recommended",p.recommended],["featured","Featured",p.featured]].map(([k,label,on])=>`<label><input id="vtu-${k}${i}" type="checkbox" ${on ? "checked" : ""}> ${label}</label>`).join("")}
+        <button class="pill acc" data-act="vtuSave" data-v="${i}">Save plan</button></details>`).join("");
+      const networkTotals = (report?.networks || []).map(n => `<tr><td>${esc(n.network)}</td><td>${n.completed}</td><td>${N(n.revenue)}</td><td>${N(n.supplier_cost)}</td><td>${N(n.gross_profit_known)}</td><td>${N(n.net_profit_known)}</td><td>${n.unknown_cost} / ${n.unknown_expense}</td></tr>`).join("");
+      const bundles = (report?.bundles || []).map(b => `<tr><td>${esc(b.network)} ${esc(b.plan)}</td><td>${b.completed}</td><td>${N(b.revenue)}</td><td>${N(b.supplier_cost)}</td><td>${N(b.gross_profit_known)}</td><td>${N(b.net_profit_known)}</td><td>${b.unknown_cost} / ${b.unknown_expense}</td></tr>`).join("");
+      return withPending.slice(0,-6) + `<h3>Supplier plans</h3>${info?.syncError ? "<p>Catalogue unavailable. Check that the VTU.ng catalogue migration has been applied.</p>" : ""}<p class="sub">Last successful sync: ${sync || "none yet"}. Supplier errors keep the previous catalogue. Set fees to estimate net profit.</p>
+        <button class="pill acc" data-act="vtuSync">Sync Supplier Plans</button><p>${esc(V.vtuSyncResult || "")}</p>${plans || "<p>No saved data plans.</p>"}
+        <h3>Data profit</h3><p class="sub">Profit totals include completed orders with known supplier costs. Net profit also requires fee estimates. Pending and failed orders are separate.</p>
+        ${report ? metric("Since catalogue update",report.all)+metric("Today",report.day)+metric("This week",report.week)+metric("This month",report.month) : "<p>Profit report unavailable.</p>"}
+        ${networkTotals ? `<h4>By network</h4><div class="scroll glass"><table><tr><th>Network</th><th>Completed</th><th>Revenue</th><th>Supplier cost</th><th>Gross</th><th>Estimated net</th><th>Missing cost / fees</th></tr>${networkTotals}</table></div>` : ""}
+        ${bundles ? `<h4>By bundle</h4><div class="scroll glass"><table><tr><th>Network and bundle</th><th>Completed</th><th>Revenue</th><th>Supplier cost</th><th>Gross</th><th>Estimated net</th><th>Missing cost / fees</th></tr>${bundles}</table></div>` : ""}</div>`;
+    }
     if (S.user?.role !== "admin" || V.at !== "opay") return withPending;
     const rows = queue.map(d => `<tr><td>${esc(d.profiles?.email || "")}</td><td>${depositMoney(d.amount)}</td><td><code>${esc(d.transfer_ref)}</code><br><small>${esc(depositDate(d.created_at))}</small></td><td>
       <input name="verifiedRef" aria-label="Reference verified in OPay" placeholder="Reference verified in OPay" maxlength="100">

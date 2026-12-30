@@ -109,7 +109,7 @@ export default async function handler(req, res) {
         if ((ex || []).length >= 5) E("You can have up to 5 auto-buys.");
         const params = { svc: o.svc, net: o.net, phone: o.phone, tgt: o.tgt, amt: o.amt, disco: o.disco, kind: o.kind };
         const grp = { data: o.net, exam: "Exam pins", tv: "Cable TV" }[o.svc];
-        if (grp) params.plan = (await findPlan(grp, { plan: o.plan, pi: o.pi })).name;
+        if (grp) { const p = await findPlan(grp, { plan: o.plan, pi: o.pi, variation_code:o.variation_code }); params.plan = p.name; if (o.svc === "data" && o.variation_code) params.variation_code = p.code; }
         await admin.from("schedules").insert({ user_id: u.id, params, label: String(o.label || "Auto-buy").slice(0, 80), every_days: days, next_run: lag(now + days * 864e5) });
         return res.json({ ok: true });
       }
@@ -119,7 +119,7 @@ export default async function handler(req, res) {
         if (!nums.length) E("Add at least one valid number.");
         const svc = b.svc === "airtime" ? "airtime" : "data", results = [];
         for (const n of nums) {
-          try { const r = await placeOrder(u, { svc, net: b.net, pi: b.pi, plan: b.plan, amt: b.amt, phone: n }, { bulk: true }); results.push({ phone: n, ok: r.status !== "failed", ref: r.ref, status: r.status || "delivered", msg: r.status === "failed" ? r.out : undefined }); }
+          try { const r = await placeOrder(u, { svc, net: b.net, pi: b.pi, plan: b.plan, variation_code:b.variation_code, amt: b.amt, phone: n }, { bulk: true }); results.push({ phone: n, ok: r.status !== "failed", ref: r.ref, status: r.status || "delivered", msg: r.status === "failed" ? r.out : undefined }); }
           catch (e) { results.push({ phone: n, ok: false, msg: e.message }); }
         }
         return res.json({ results });
