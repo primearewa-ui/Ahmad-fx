@@ -52,7 +52,7 @@ export async function startCheckout(db, user, input, settings) {
   const { error } = await db.from("korapay_topups").insert({user_id:user.id, payment_ref:reference, amount});
   if (error) throw error;
   const data = await request("charges/initialize", settings, {
-    amount, currency:"NGN", reference, merchant_bears_cost:true, customer:{email:user.email},
+    amount, currency:"NGN", reference, description:"GIGASUB wallet funding", merchant_bears_cost:true, customer:{email:user.email},
     notification_url:settings.origin + "/api/webhooks/korapay",
     redirect_url:settings.origin + "/?korapay=" + reference
   });

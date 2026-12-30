@@ -1,3 +1,4 @@
+import { brandCopy } from "./brand.js";
 import { randomUUID } from "node:crypto";
 import webPush from "web-push";
 
@@ -74,7 +75,7 @@ export async function changePushDevice(db, user, input) {
 }
 
 export async function sendPushBatch(db, rows, message, options, sender = webPush.sendNotification.bind(webPush)) {
-  const payload = JSON.stringify({ id: message.id, title: message.title, body: message.body, image: message.image });
+  const payload = JSON.stringify({ id: message.id, title: brandCopy(message.title), body: brandCopy(message.body), image: message.image });
   const result = { accepted: 0, expired: 0, failed: 0 };
   for (let i = 0; i < rows.length; i += 10) {
     await Promise.all(rows.slice(i, i + 10).map(async row => {
@@ -99,7 +100,7 @@ export async function sendPushBatch(db, rows, message, options, sender = webPush
 export async function lookupPush(db, id) {
   if (typeof id !== "string" || !uuid.test(id)) return problem(404, "Notification not found.");
   const { data, error } = await messages(db).select(details).eq("id", id).maybeSingle();
-  return error ? storeProblem() : data || problem(404, "Notification not found.");
+  return error ? storeProblem() : data ? { ...data, title: brandCopy(data.title), body: brandCopy(data.body) } : problem(404, "Notification not found.");
 }
 
 export async function adminPush(db, user, input) {

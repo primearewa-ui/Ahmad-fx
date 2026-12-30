@@ -16,9 +16,9 @@ export class AhmadError extends Error {
 function relayError(status, code) {
   if (status === 429) return new AhmadError(429, "relay_busy", "Ahmad is busy. Wait a moment, then try again.", status);
   if (status === 402 || (status === 403 && ["insufficient_user_quota", "pre_consume_token_quota_failed"].includes(code)))
-    return new AhmadError(503, "relay_balance", "Ahmad’s AI service has reached a balance or spending limit. Contact Gigaly support.", status);
+    return new AhmadError(503, "relay_balance", "Ahmad’s AI service has reached a balance or spending limit. Contact GIGASUB support.", status);
   if ([401,403,404].includes(status))
-    return new AhmadError(503, "relay_access", "Ahmad’s AI service cannot access its model right now. Contact Gigaly support.", status);
+    return new AhmadError(503, "relay_access", "Ahmad’s AI service cannot access its model right now. Contact GIGASUB support.", status);
   if (status === 504) return new AhmadError(504, "relay_timeout", "Ahmad took too long to answer. Try a shorter question.", status);
   if (code === "context_length_exceeded")
     return new AhmadError(400, "relay_context", "This conversation is too long. Start a new chat and try again.", status);
@@ -86,7 +86,7 @@ async function geminiComplete(system, messages, key, fetcher = fetch) {
   if (signal.aborted) throw new AhmadError(504,"gemini_timeout","Ahmad took too long to answer. Try again.");
   if (!response.ok) {
     if (response.status === 429) throw new AhmadError(429,"gemini_limit","Ahmad’s Gemini service has reached a usage limit. Try again later.",429);
-    if ([400,401,403,404].includes(response.status)) throw new AhmadError(503,"gemini_access","Ahmad’s Gemini service cannot accept this request. Contact Gigaly support.",response.status);
+    if ([400,401,403,404].includes(response.status)) throw new AhmadError(503,"gemini_access","Ahmad’s Gemini service cannot accept this request. Contact GIGASUB support.",response.status);
     throw new AhmadError(503,"gemini_unavailable","Ahmad is unavailable right now. Try again later.",response.status);
   }
   const candidate = body?.candidates?.[0];
@@ -114,7 +114,7 @@ export function prepareAhmadChat(messages) {
   });
 }
 
-// Answer clear Gigaly navigation questions without depending on the model.
+// Answer clear GIGASUB navigation questions without depending on the model.
 export function ahmadSiteHelp(question) {
   const text = question.toLowerCase().replace(/[’']/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
   const data = /\b(?:data|bundles?)\b/.test(text);
@@ -127,7 +127,7 @@ export function ahmadSiteHelp(question) {
     return {answer:"Open Buy data, choose your network and bundle, then enter the recipient’s number. Review the price before confirming with your PIN.", links:["data"]};
   if (shop && airtime)
     return {answer:"Open Buy airtime, choose your network, then enter the phone number and amount. Review the total before confirming with your PIN.", links:["airtime"]};
-  if (/^(?:my )?(?:wallet|balance)$|\b(?:check|see|view|open|fund|top up|add money to)\s+(?:(?:my|the|gigaly)\s+)?(?:wallet|balance)\b/.test(text))
+  if (/^(?:my )?(?:wallet|balance)$|\b(?:check|see|view|open|fund|top up|add money to)\s+(?:(?:my|the|gigasub|gigaly)\s+)?(?:wallet|balance)\b/.test(text))
     return {answer:"Open Wallet to check your balance and see the funding options available to you.", links:["wallet"]};
   if (/^(?:my )?(?:orders?|order history|activity)$|\b(?:check|see|view|track|open|find)\s+(?:(?:my|the|a|an)\s+)?(?:past orders|order history|orders?|activity)\b/.test(text))
     return {answer:"Open Activity to view your purchases and check their latest status.", links:["activity"]};
@@ -136,14 +136,14 @@ export function ahmadSiteHelp(question) {
 
 export async function answerAhmad(messages, key, fetcher = fetch) {
   const reply = await complete([
-    {role:"system", content:"You are Ahmad, Gigaly's general AI assistant. Answer clearly and concisely in the user's language. You have no tools, live web access, or access to accounts. If asked about live Gigaly prices, balances or order status, direct the user to the relevant Gigaly screen. Never ask for secrets or claim to have placed or changed an order. Give plain text answers."},
+    {role:"system", content:"You are Ahmad, GIGASUB's general AI assistant. Answer clearly and concisely in the user's language. You have no tools, live web access, or access to accounts. If asked about live GIGASUB prices, balances or order status, direct the user to the relevant GIGASUB screen. Never ask for secrets or claim to have placed or changed an order. Give plain text answers."},
     ...prepareAhmadChat(messages)
   ], key, 500, 18000, fetcher);
   return reply.slice(0,3000);
 }
 
 export async function answerAhmadGemini(messages, key, fetcher = fetch) {
-  return geminiComplete("You are Ahmad, Gigaly's general AI assistant. Answer clearly and concisely in the user's language. You have no tools, live web access, or access to accounts. If asked about live Gigaly prices, balances or order status, direct the user to the relevant Gigaly screen. Never ask for secrets or claim to have placed or changed an order. Give plain text answers.",
+  return geminiComplete("You are Ahmad, GIGASUB's general AI assistant. Answer clearly and concisely in the user's language. You have no tools, live web access, or access to accounts. If asked about live GIGASUB prices, balances or order status, direct the user to the relevant GIGASUB screen. Never ask for secrets or claim to have placed or changed an order. Give plain text answers.",
     prepareAhmadChat(messages), key, fetcher);
 }
 
