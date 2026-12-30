@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { runInNewContext } from "node:vm";
-import { adminPush, pushEndpoint, pushImage, sendPushBatch } from "../lib/push.js";
+import { notifySupport, adminPush, pushEndpoint, pushImage, sendPushBatch } from "../lib/push.js";
 
 const endpoint = "https://fcm.googleapis.com/fcm/send/sample:token";
 const subscription = { id: 11, endpoint, p256dh: "A".repeat(87), auth: "B".repeat(22) };
@@ -72,4 +72,25 @@ test("worker displays the attached photo and opens its own notification detail p
   handlers.notificationclick({ waitUntil, notification: { data: id, close() {} } });
   await pending;
   assert.deepEqual(seen, [["Update", "https://example.com/photo.png", id], "https://gigaly.example/?notification=" + id + "#notification"]);
+  handlers.push({waitUntil,data:{json:()=>({support:true,title:"New conversation"})}});
+  await pending;
+  handlers.notificationclick({waitUntil,notification:{data:seen[2][2],close(){}}});
+  await pending;
+  assert.equal(seen[3],"https://gigaly.example/#admin");
+});
+
+test("support alerts go only to active opted-in admin devices for this push key",async()=>{
+  const records=[
+    ["admin",false,"key"],["admin",true,"key"],["customer",false,"key"],["admin",false,"old"]
+  ].map(([role,suspended,vapid_key],id)=>({id,profiles:{role,suspended},vapid_key}));
+  const db={from(table){
+    assert.equal(table,"push_devices");
+    return {data:records,select(fields){assert.match(fields,/profiles!inner/);return this},
+      eq(path,value){this.data=this.data.filter(r=>path.split(".").reduce((o,k)=>o[k],r)===value);return this}};
+  }};
+  let sent;
+  await notifySupport(db,"Customer reply",async(_,devices,msg)=>{sent={devices,msg}},{publicKey:"key"});
+  assert.deepEqual(sent.devices,[records[0]]);
+  assert.equal(sent.msg.support,true);
+  assert.match(sent.msg.title,/Customer reply/);
 });

@@ -1,4 +1,4 @@
-const CACHE = "gigaly-shell-v6";
+const CACHE = "gigaly-shell-v7";
 const LOGOS = new Set(["/brand/gigaly-mark.svg", "/brand/gigaly-192.png", "/brand/gigaly-512.png", "/brand/gigaly-maskable-512.png",
   "/brand/gigaly-apple-180.png", "/logos/mtn.png", "/logos/airtel.png", "/logos/glo.jpeg", "/logos/9mobile.jpeg"]);
 const SHELL = ["/", "/manifest.webmanifest", "/prod.js", ...LOGOS];
@@ -39,7 +39,7 @@ self.addEventListener("push", event => {
   const title = typeof payload?.title === "string" ? payload.title.slice(0, 60) : "GIGASUB";
   const options = {
     body: typeof payload?.body === "string" ? payload.body.slice(0, 200) : "Open GIGASUB to see what's new.",
-    icon: "/brand/gigaly-192.png", tag: id ?? "gigaly", data: id, ...(image ? { image } : {})
+    icon: "/brand/gigaly-192.png", tag: id ?? "gigaly", data: payload?.support ? "support" : id, ...(image ? { image } : {})
   };
   event.waitUntil(self.registration.showNotification(title, options));
 });
@@ -47,7 +47,7 @@ self.addEventListener("push", event => {
 self.addEventListener("notificationclick", event => {
   event.notification.close();
   const id = event.notification.data;
-  const url = new URL(messageId.test(id ?? "") ? "/?notification=" + id + "#notification" : "/", self.location.origin);
+  const url = new URL(id==="support" ? "/#admin" : messageId.test(id ?? "") ? "/?notification=" + id + "#notification" : "/", self.location.origin);
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     const open = windows.find(client => client.url === url.href);

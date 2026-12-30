@@ -1,3 +1,4 @@
+import { notifySupport } from "./push.js";
 import { korapaySettings, initiateRefund, verifyRefund, verifyCheckout } from "./korapay.js";
 import { reconcilePartner } from "./vtung-orders.js";
 
@@ -31,7 +32,21 @@ export async function care(db,user,b,res) {
   try {
     if (b.action==="support") {
       if (b.op==="summary") return res.json(await read(db.rpc("chat_summary",{uid:user.id})));
+      if (b.op==="older") {
+        const messages=await read(db.rpc("support_history",{uid:user.id,peer:b.peer||null,before_id:b.before}));
+        return res.json({messages});
+      }
+      if (b.op==="read" && user.role==="admin" && !b.peer && Number.isSafeInteger(b.page) && b.page>0) {
+        const [threads,summary]=await Promise.all([
+          read(db.rpc("support_inbox",{uid:user.id,page_num:b.page})),
+          read(db.rpc("chat_summary",{uid:user.id}))
+        ]);
+        return res.json({...summary,threads});
+      }
       const chat = await read(db.rpc("support_chat",{uid:user.id,peer:b.peer||null,op:b.op,content:b.content||null}));
+      if (b.op==="send" && user.role!=="admin") {
+        await notifySupport(db,chat.event||"New message").catch(()=>console.warn("Support push unavailable"));
+      }
       return res.json(chat);
     }
     if (b.op==="list") return res.json(await cases(db,user,b.page));

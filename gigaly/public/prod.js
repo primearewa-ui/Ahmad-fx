@@ -9,6 +9,13 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
     sb = supabase.createClient(cfg.url, cfg.anon);
   } catch (e) {
     document.body.classList.remove("auth-loading");
+    // Do not fall through to the static storefront's demo sign-in or payments.
+    document.addEventListener("click",event=>{
+      if(!event.target.closest("[data-act]"))return;
+      event.stopImmediatePropagation();
+      event.preventDefault();
+      toast("Reconnect and refresh to continue.");
+    },true);
     toast("Could not connect to GIGASUB. Check your connection and refresh.");
     return;
   }
@@ -26,7 +33,7 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
   };
   if (V.pushSupported) void pushRegistration().then(async r => {
     V.pushDevice = Boolean(await r.pushManager.getSubscription());
-    if (V.r === "settings" || V.ph === "set") render();
+    if (V.r === "settings" || V.r==="admin" || V.ph === "set") render();
   }).catch(() => {});
   const notificationId = new URLSearchParams(location.search).get("notification");
   if (notificationId && location.hash === "#notification") {
@@ -56,7 +63,9 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
       S.plans = Object.assign({}, S.plans, j.plans);
       if (j.cfg?.vtuCatalogue && V.svc === "data") V.pi = Math.max(0,S.plans[V.net].findIndex(p=>selectedCode ? p[5]===selectedCode : p[0]===selected)); S.notices = j.notices; S.cfg = Object.assign({}, S.cfg, j.cfg); }
     catch (e) { if (requestToken === token) { say("Could not refresh your account. Check your connection and try again."); toast("Could not refresh your account. Check your connection and try again."); } }
+    document.body.classList.remove("auth-loading");
     render();
+    watchInbox();
   };
   const fail = e => { say(e.message); render(); };
   const g = i => ($(i) ? $(i).value.trim() : "");
@@ -343,7 +352,7 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
         const { error } = await sb.auth.signInWithPassword({ email: em, password: pw });
         if (error) return fail({ message: "Wrong email or password." });
       }
-      say(""); go("buy");
+      say(""); // The session callback opens the dashboard after loading the profile.
     },
     async forgot() {
       const em = g("em").toLowerCase();
@@ -351,7 +360,7 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
       const { error } = await sb.auth.resetPasswordForEmail(em, { redirectTo: location.origin });
       if (error) return fail(error); say("If that email has an account, a reset link is on its way.", 1); render();
     },
-    async logout() { await sb.auth.signOut(); go("buy"); },
+    async logout() { const {error}=await sb.auth.signOut(); if(error)throw error; },
     async pay() { const r = pay(true); if (r === 2) pinOpen("pay"); render(); },
     async fund(v) { V.ta = v; V.ts = ""; V.ph = "wal"; render(); },
     async tpay(v) {
@@ -363,8 +372,13 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
     async post() { const t = g("nt"), m = g("nm2"); if (!t || !m) return fail({ message: "Add a title and a message." });
       await api("admin", { action: "post", t, m }); say("Announcement posted. Users see it in their phone.", 1); await load(); },
     async delnote(v) { await api("admin", { action: "delnote", id: +v }); say(""); await load(); },
+    async deskNotify() {
+      if(S.user?.role!=="admin")return;
+      await Notification.requestPermission();
+      render();
+    },
     async pushOn() {
-      if (!V.pushInstalled || !V.pushSupported || !V.pushKey || !S.user) return;
+      if ((!V.pushInstalled && S.user?.role!=="admin") || !V.pushSupported || !V.pushKey || !S.user) return;
       if (await Notification.requestPermission() !== "granted") { render(); return; }
       const r = await pushRegistration(), applicationServerKey = pushKeyBytes(V.pushKey);
       let existing = await r.pushManager.getSubscription();
@@ -524,29 +538,74 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
     `<h3>Wallet</h3><p>Balance: ${balanceText(me().balance)}</p>` + korapayCard("phone-") + opayCard("phone-");
   const desk = $("desk");
   let controller, presenceTimer, opening = 0;
+  let unreadCount=0, staffChannel, fallback;
+  function stopInbox() {
+    clearInterval(fallback);
+    const old=staffChannel;
+    staffChannel=null;
+    if(old)void sb.removeChannel(old);
+  }
+  function watchInbox() {
+    const viewing=V.r==="admin" || (desk.open && desk.dataset.mode==="chat");
+    if(!viewing || document.hidden || !token || S.user?.role!=="admin")return stopInbox();
+    if(staffChannel)return;
+    const channel=sb.channel("staff-inbox");
+    staffChannel=channel;
+    const sync=async()=>{
+      if(channel!==staffChannel)return;
+      if(controller?.refresh)return controller.refresh();
+      try {
+        const result=await api("me",{action:"support",op:"summary"});
+        if(channel===staffChannel&&!controller?.refresh)presence(result);
+      }catch{ /* Retry on the next event. */ }
+    };
+    channel.on("postgres_changes",{event:"INSERT",schema:"public",table:"support_messages"},({new:msg})=>{
+      if(channel!==staffChannel||msg.staff)return;
+      const text="New customer message";
+      if(desk.open)$("desk-alert").textContent=text+" · "+new Date().toLocaleTimeString();
+      else toast(text);
+      if(!V.pushDevice && window.Notification?.permission==="granted"){
+        void registration.then(r=>r?.showNotification("GIGASUB support",{body:text,data:"support",tag:"support"})).catch(()=>{});
+      }
+      void sync();
+    }).subscribe(state=>{
+      if(channel!==staffChannel)return;
+      clearInterval(fallback);
+      if(state==="SUBSCRIBED")void sync();
+      else fallback=setInterval(sync,15000);
+    });
+  }
+  window.addEventListener("hashchange",watchInbox);
+  document.addEventListener("visibilitychange",watchInbox);
+  window.addEventListener("pagehide",stopInbox);
+  window.addEventListener("pageshow",watchInbox);
   const presence = summary => {
     clearTimeout(presenceTimer);
+    unreadCount=summary?.count??(summary?.unread?1:0);
+    if($("support-count"))$("support-count").textContent=unreadCount;
     const online = !!summary?.online;
     const live = document.querySelector(".live");
     live.title = "LIVE CHAT · " + (online ? "Online" : "Offline") + (summary?.unread ? " · New messages" : "");
     live.setAttribute("aria-label", live.title);
     live.classList.toggle("online",online);
     $("unread").hidden = !summary?.unread;
-    if (online) presenceTimer = setTimeout(()=>presence({unread:!$("unread").hidden}),Math.min(45,summary.ttl??45)*1000);
+    if (online) presenceTimer = setTimeout(()=>presence({unread:unreadCount>0,count:unreadCount}),Math.min(45,summary.ttl??45)*1000);
   };
   const stopDesk = () => {
     opening++;
-    controller?.();
+    controller?.stop();
+    $("desk-alert").textContent="";
     controller = null;
     $("desk-body").replaceChildren();
   };
-  desk.addEventListener("close",stopDesk);
+  desk.addEventListener("close",()=>{stopDesk();watchInbox()});
   document.addEventListener("click",async e=>{
     const mode = e.target.closest("[data-desk]")?.dataset.desk;
     if (!mode) return;
     stopDesk();
     const current = opening;
-    $("desk-title").textContent = mode==="chat" ? "Live chat" : "Refund Centre";
+    desk.dataset.mode=mode;
+    $("desk-title").textContent = mode==="chat" ? (S.user?.role==="admin"?"Support inbox":"Live chat") : "Refund Centre";
     desk.querySelector('[data-desk="refund"]').style.display = mode==="refund" ? "none" : "";
     if (!desk.open) desk.showModal();
     $("desk-status").textContent = "Loading…";
@@ -555,6 +614,7 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
       return;
     }
     try {
+      watchInbox();
       const {openDesk} = await import("/care.js");
       if (current===opening && desk.open) controller = openDesk({mode,api,sb,presence,load});
     } catch { $("desk-status").textContent = "Support could not load. Reopen or use WhatsApp."; }
@@ -564,7 +624,9 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
     const html = adminWithPayments();
     if (S.user?.role !== "admin") return html;
     const actions = `<div class="row"><button class="pill glass" data-desk="refund">Manage refunds</button>
-      <button class="pill acc" data-desk="chat">Support inbox</button></div>`;
+      <button class="pill acc" data-desk="chat">Support inbox · <span id="support-count" aria-live="polite">${unreadCount}</span> unread</button>
+      ${V.pushKey&&V.pushSupported&&!V.pushDevice?'<button class="pill glass" data-act="pushOn">Enable notifications</button>':
+        !V.pushKey&&window.Notification?.permission==="default"?'<button class="pill glass" data-act="deskNotify">Enable browser alerts</button>':""}</div>`;
     if (V.at==="st") return actions+html+
       `<div class="note" style="overflow-wrap:anywhere">KoraPay webhook: ${esc(S.koraWebhook||S.koraIssue||"Configure KoraPay in Vercel first")}</div>`;
     return actions+html;
@@ -583,10 +645,25 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
         (!document.activeElement || !["INPUT","TEXTAREA","SELECT"].includes(document.activeElement.tagName)) &&
         (S.cfg.vtuCatalogue && ["buy","data","wallet","activity"].includes(V.r))) void load();
   }, 60000);
-  sb.auth.onAuthStateChange((ev, s) => { const nextToken = s ? s.access_token : null; if (token !== nextToken) { if (desk.open) desk.close(); stopDesk(); presence(null); S.opay = null; S.korapay = null; S.ahmad = null; S.ahmadProvider = null; Object.assign(chat,{turns:[],draft:"",busy:false,status:""}); V.ahmadResult = null; V.ahmadMessage = ""; V.ahmadStatus = ""; V.ahmadBusy = false; } token = nextToken; if (ev === "PASSWORD_RECOVERY") newPw();
+  sb.auth.onAuthStateChange((ev, s) => { const nextToken = s ? s.access_token : null;
+    if(ev==="SIGNED_IN" && token===nextToken && S.user)return;
+    if (token !== nextToken && ev!=="TOKEN_REFRESHED") {
+      stopInbox();
+      S.user=null;S.users=[];S.funds=[];S.orders=[];S.sched=[];S.vtuAdmin=null;
+      V.pn=null;V.ph="";V.open="";V.cf=null;V.done=null;
+      if(ev==="SIGNED_OUT"){
+        history.replaceState({gigasub:true},"","#login");
+        S.notices=[];V.rc="";V.sheet="";V.phone="";V.tgt="";V.last=null;
+      }
+      if (desk.open) desk.close();
+      stopDesk(); presence(null); S.opay = null; S.korapay = null; S.ahmad = null; S.ahmadProvider = null; Object.assign(chat,{turns:[],draft:"",busy:false,status:""}); V.ahmadResult = null; V.ahmadMessage = ""; V.ahmadStatus = ""; V.ahmadBusy = false;
+      if(ev==="SIGNED_OUT")render();
+    }
+    token = nextToken; if (ev === "PASSWORD_RECOVERY") newPw();
     setTimeout(async () => {
+      if(nextToken!==token)return;
       await load();
-      document.body.classList.remove("auth-loading");
+      if(nextToken!==token)return;
       const params = new URLSearchParams(location.search);
       if (s && (params.has("korapay") || /^GK[a-f0-9]{32}$/.test(params.get("reference")))) {
         history.replaceState(null, "", location.pathname);
