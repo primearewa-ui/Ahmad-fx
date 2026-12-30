@@ -3,8 +3,8 @@
   "outputDirectory": "public",
   "rewrites": [
     {
-      "source": "/api/webhooks/monnify",
-      "destination": "/api/vtu-webhook?provider=monnify"
+      "source": "/api/webhooks/korapay",
+      "destination": "/api/vtu-webhook?provider=korapay"
     },
     {
       "source": "/v1/:path*",

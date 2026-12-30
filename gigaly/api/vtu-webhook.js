@@ -1,4 +1,4 @@
-import { monnifyWebhook } from "../lib/monnify.js";
+import { korapayWebhook } from "../lib/korapay.js";
 import { admin } from "../lib/db.js";
 import { isLive, validWebhook } from "../lib/vtung.js";
 import { settlePartner } from "../lib/vtung-orders.js";
@@ -18,8 +18,8 @@ export default async function handler(req, res) {
       chunks.push(buf);
     }
     const raw = Buffer.concat(chunks);
-    if (req.query?.provider === "monnify" || req.url?.split("?")[0] === "/api/webhooks/monnify") {
-      const code = await monnifyWebhook(admin, raw, req.headers["monnify-signature"]);
+    if (req.query?.provider === "korapay" || req.url?.split("?")[0] === "/api/webhooks/korapay") {
+      const code = await korapayWebhook(admin, raw, req.headers["x-korapay-signature"]);
       return res.status(code).end();
     }
     if (!validWebhook(raw, req.headers["x-vtu-signature-256"], process.env.VTU_WEBHOOK_SECRET)) return res.status(401).end();

@@ -51,7 +51,7 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
   };
   const load = async () => {
     const requestToken = token;
-    try { const j = await api("state"); if (requestToken !== token) return; S.user = j.user; S.ahmad = j.ahmad; S.ahmadProvider = j.ahmadProvider; S.orders = j.orders; S.users = j.users; S.funds = j.funds; S.sched = j.sched || []; S.opay = j.opay || null; S.vtuAdmin = j.vtuAdmin || null; S.monnify = j.monnify || null; S.rm = j.rm !== false;
+    try { const j = await api("state"); if (requestToken !== token) return; presence(j.chat); S.koraWebhook = j.koraWebhook; S.user = j.user; S.ahmad = j.ahmad; S.ahmadProvider = j.ahmadProvider; S.orders = j.orders; S.users = j.users; S.funds = j.funds; S.sched = j.sched || []; S.opay = j.opay || null; S.vtuAdmin = j.vtuAdmin || null; S.korapay = j.korapay || null; S.rm = j.rm !== false;
       const selected = S.plans[V.net]?.[V.pi]?.[0], selectedCode = S.plans[V.net]?.[V.pi]?.[5];
       S.plans = Object.assign({}, S.plans, j.plans);
       if (j.cfg?.vtuCatalogue && V.svc === "data") V.pi = Math.max(0,S.plans[V.net].findIndex(p=>selectedCode ? p[5]===selectedCode : p[0]===selected)); S.notices = j.notices; S.cfg = Object.assign({}, S.cfg, j.cfg); }
@@ -167,11 +167,11 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
       show((attempted ? "Send stopped. " : "") + e.message + (attempted ? " Confirmed so far: " + summary() + "." : ""));
     } finally { pushSending = false; }
   };
-  const checkMonnify = async reference => {
+  const checkKoraPay = async reference => {
     try {
-      const result = await api("topup", { provider: "monnify", action: "check", reference });
+      const result = await api("topup", { provider: "korapay", action: "check", reference });
       await load();
-      toast(result.state === "SUCCESSFUL" ? "Sandbox payment confirmed. See your receipt in Wallet."
+      toast(result.state === "SUCCESSFUL" ? "Payment confirmed. See your receipt in Wallet."
         : result.state === "PENDING" ? "Payment pending. Check again later without paying again." : "Payment status: " + result.state);
     } catch (e) { toast(e.message); }
   };
@@ -266,16 +266,16 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
       V.svc = "airtime"; V.net = r.network; V.amt = r.amount; V.phone = r.phone; V.done = null;
       go("airtime");
     },
-    async monnifyStart(_, button) {
-      const amount = button.closest("[data-monnify]").querySelector("input").value.trim();
+    async korapayStart(_, button) {
+      const amount = button.closest("[data-korapay]").querySelector("input").value.trim();
       button.disabled = true;
       try {
-        const result = await api("topup", { provider: "monnify", action: "start", amount });
+        const result = await api("topup", { provider: "korapay", action: "start", amount });
         location.assign(result.url);
       } catch (e) { await load(); toast(e.message); }
       finally { button.disabled = false; }
     },
-    monnifyCheck: checkMonnify,
+    korapayCheck: checkKoraPay,
     async profileSave() {
       const name = g("profile-name");
       if (name.length < 2 || name.length > 60) return toast("Enter a name between 2 and 60 characters.");
@@ -442,20 +442,20 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
     try { await api("admin", { action: "code", grp, plan: S.plans[grp][+i][0], code: e.target.value.trim() }); toast("Code saved"); } catch (er) { fail(er); }
   }, true);
   window.syncPlans = () => {}; // the server already sends the right prices for each customer
-  const monnifyCard = prefix => {
-    if (!S.monnify) return "";
-    if (S.monnify.unavailable) return '<p class="sub">Monnify payment history is unavailable.</p>';
-    return `<section class="note deposit-method" data-monnify>
-      <h3><i>${ico("wallet",18)}</i> Monnify · Sandbox</h3>
-      <p>Test payments only. Use a simulated transfer or test card.</p>
-      <label for="${prefix}monnify">Amount (₦100 to ₦500,000)</label>
-      <input id="${prefix}monnify" inputmode="decimal" maxlength="9" autocomplete="off" placeholder="2000">
-      <div class="row"><button class="pill acc" data-act="monnifyStart">Open Monnify checkout</button></div>
-      ${S.monnify.history.map(p => `<div class="note" style="overflow-wrap:anywhere">
+  const korapayCard = prefix => {
+    if (!S.korapay) return "";
+    if (S.korapay.unavailable) return '<p class="sub">KoraPay payment history is unavailable.</p>';
+    return `<section class="note deposit-method" data-korapay>
+      <h3><i>${ico("wallet",18)}</i> KoraPay</h3>
+      <p>Use secure checkout. Your balance updates after verification.</p>
+      <label for="${prefix}korapay">Amount (₦100 to ₦500,000)</label>
+      <input id="${prefix}korapay" inputmode="decimal" maxlength="9" autocomplete="off" placeholder="2000">
+      <div class="row"><button class="pill acc" data-act="korapayStart">Open KoraPay checkout</button></div>
+      ${S.korapay.history.map(p => `<div class="note" style="overflow-wrap:anywhere">
         <b>${esc(depositMoney(p.amount))} · ${esc(p.status)}</b><br>
         <small>${esc(new Date(p.created_at).toLocaleString())} · ${esc(p.payment_ref)}</small>
-        ${p.status === "PENDING" ? `<p>Already paid? Check here before starting another payment.</p>
-        <button class="pill glass" data-act="monnifyCheck" data-v="${esc(p.payment_ref)}">Check payment status</button>` : ""}
+        ${["PENDING","FAILED"].includes(p.status) ? `<p>Already paid? Check here before starting another payment.</p>
+        <button class="pill glass" data-act="korapayCheck" data-v="${esc(p.payment_ref)}">Check payment status</button>` : ""}
         ${p.credited_at && ["SUCCESSFUL", "REVERSED"].includes(p.status) ? `<button class="pill glass" data-act="receipt" data-v="${esc(p.payment_ref)}">Wallet credit receipt</button>` : ""}
         ${p.status === "REVERSED" && p.credited_at ? '<p>Payment reversed after credit. Contact support for review.</p>' : ""}
       </div>`).join("")}</section>`;
@@ -467,7 +467,7 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
   const depositMoney = n => Number(n).toLocaleString("en-NG", { style: "currency", currency: "NGN" });
   const opayCard = prefix => {
     const { account, history = [] } = S.opay || {};
-    if (!account && !history.length) return S.cfg.paystack || S.monnify ? "" : '<p class="sub">Wallet funding is currently unavailable.</p>';
+    if (!account && !history.length) return S.cfg.paystack || S.korapay ? "" : '<p class="sub">Wallet funding is currently unavailable.</p>';
     return `<div class="note deposit-method" data-opay-form><h3><i>${ico("phone",18)}</i> OPay transfer</h3>
       ${account ? V.opayStep === "transfer" ? `<p>Send <b>${esc(depositMoney(V.opayAmount))}</b> to this OPay account. Your wallet is credited after we verify the transfer.</p><p style="margin:10px 0 0"><b>${esc(account.name)}</b><br><code>${esc(account.number)}</code></p><div class="row"><button class="pill glass" data-act="copy" data-v="${esc(account.number)}">Copy account number</button><button class="pill glass" data-act="opayAmount">Change amount</button></div>
       <label for="${prefix}opay-ref">Your OPay transaction reference</label><input id="${prefix}opay-ref" name="reference" autocomplete="off" maxlength="100">
@@ -517,10 +517,56 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
       ${queueError ? '<p>Could not load OPay deposits. Check that the deposit migration has been applied.</p>' : rows ? '<div class="scroll glass"><table><tr><th>Customer</th><th>Amount</th><th>Claimed transaction</th><th>Review</th></tr>' + rows + '</table></div>' : '<p>No pending deposits.</p>'}</div>`;
   };
   const w1 = PAGES.wallet; PAGES.wallet = () => { const h = w1(); if (!S.user) return h;
-    const methods = monnifyCard("wallet-") + opayCard("wallet-") + dvaCard();
+    const methods = korapayCard("wallet-") + opayCard("wallet-") + dvaCard();
     return h.replace("Add money, then buy data from your balance.</p>", 'Add money, then buy data from your balance.</p><section class="card glass scrp" style="margin:12px 0"><h3 class="sech">More ways to add money</h3><p class="sub" style="font-size:13px">Choose the transfer option that works for you.</p><div class="deposit-methods">' + methods + '</div><div class="deposit-secure">' + ico("lock",16) + '<span>Never share your payment PIN or password. OPay deposits are credited after manual confirmation.</span></div></section>'); };
-  const s1 = SCR.wal; SCR.wal = c => !S.user ? s1(c) : S.cfg.paystack ? s1(c) + (V.ts ? "" : monnifyCard("phone-") + opayCard("phone-") + dvaCard()) :
-    `<h3>Wallet</h3><p>Balance: ${balanceText(me().balance)}</p>` + monnifyCard("phone-") + opayCard("phone-");
+  const s1 = SCR.wal; SCR.wal = c => !S.user ? s1(c) : S.cfg.paystack ? s1(c) + (V.ts ? "" : korapayCard("phone-") + opayCard("phone-") + dvaCard()) :
+    `<h3>Wallet</h3><p>Balance: ${balanceText(me().balance)}</p>` + korapayCard("phone-") + opayCard("phone-");
+  const desk = $("desk");
+  let controller, presenceTimer, opening = 0;
+  const presence = summary => {
+    clearTimeout(presenceTimer);
+    const online = !!summary?.online;
+    $("availability").textContent = online ? "Online" : "Offline";
+    document.querySelector(".live").classList.toggle("online",online);
+    $("unread").hidden = !summary?.unread;
+    if (online) presenceTimer = setTimeout(()=>presence({unread:!$("unread").hidden}),Math.min(45,summary.ttl??45)*1000);
+  };
+  const stopDesk = () => {
+    opening++;
+    controller?.();
+    controller = null;
+    $("desk-body").replaceChildren();
+  };
+  desk.addEventListener("close",stopDesk);
+  document.addEventListener("click",async e=>{
+    const mode = e.target.closest("[data-desk]")?.dataset.desk;
+    if (!mode) return;
+    stopDesk();
+    const current = opening;
+    $("desk-title").textContent = mode==="chat" ? "Live chat" : "Refund Centre";
+    if (!desk.open) desk.showModal();
+    $("desk-status").textContent = "Loading…";
+    if (!S.user || !token) {
+      $("desk-status").innerHTML='<a class="pill acc" href="#login" onclick="this.closest(\'dialog\').close()">Sign in to continue</a>';
+      return;
+    }
+    try {
+      const {openDesk} = await import("/care.js");
+      if (current===opening && desk.open) controller = openDesk({mode,api,sb,presence,load});
+    } catch { $("desk-status").textContent = "Support could not load. Reopen or use WhatsApp."; }
+  });
+  for (const name of ["admin","activity","buy","wallet"]) {
+    const page = PAGES[name];
+    PAGES[name] = () => {
+      const html = page();
+      if (!S.user || (name==="admin" && S.user.role!=="admin")) return html;
+      const actions = `<div class="row"><button class="pill glass" data-desk="refund">${name==="admin"?"Manage refunds":"Refund Centre"}</button>
+        ${name==="admin"?'<button class="pill acc" data-desk="chat">Support inbox</button>':'<a class="pill glass" href="'+SUPPORT_URL+'">WhatsApp support</a>'}</div>`;
+      if (name==="admin" && V.at==="st") return actions+html+
+        `<div class="note" style="overflow-wrap:anywhere">KoraPay webhook: ${esc(S.koraWebhook||"Configure KoraPay in Vercel first")}</div>`;
+      return name==="admin" ? actions+html : html+actions;
+    };
+  }
   const newPw = () => { const d = document.createElement("div"); d.className = "rcw";
     d.innerHTML = '<div class="rcp"><h3>Choose a new password</h3><label for="np">New password</label><input id="np" type="password" autocomplete="new-password"><div class="msg" id="npm"></div><div class="row"><button class="pill acc" id="nps">Save password</button></div></div>';
     document.body.appendChild(d);
@@ -535,15 +581,15 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
         (!document.activeElement || !["INPUT","TEXTAREA","SELECT"].includes(document.activeElement.tagName)) &&
         (S.cfg.vtuCatalogue && ["buy","data","wallet","activity"].includes(V.r))) void load();
   }, 60000);
-  sb.auth.onAuthStateChange((ev, s) => { const nextToken = s ? s.access_token : null; if (token !== nextToken) { S.opay = null; S.monnify = null; S.ahmad = null; S.ahmadProvider = null; Object.assign(chat,{turns:[],draft:"",busy:false,status:""}); V.ahmadResult = null; V.ahmadMessage = ""; V.ahmadStatus = ""; V.ahmadBusy = false; } token = nextToken; if (ev === "PASSWORD_RECOVERY") newPw();
+  sb.auth.onAuthStateChange((ev, s) => { const nextToken = s ? s.access_token : null; if (token !== nextToken) { if (desk.open) desk.close(); stopDesk(); presence(null); S.opay = null; S.korapay = null; S.ahmad = null; S.ahmadProvider = null; Object.assign(chat,{turns:[],draft:"",busy:false,status:""}); V.ahmadResult = null; V.ahmadMessage = ""; V.ahmadStatus = ""; V.ahmadBusy = false; } token = nextToken; if (ev === "PASSWORD_RECOVERY") newPw();
     setTimeout(async () => {
       await load();
       document.body.classList.remove("auth-loading");
       const params = new URLSearchParams(location.search);
-      if (s && params.has("monnify")) {
+      if (s && (params.has("korapay") || /^GK[a-f0-9]{32}$/.test(params.get("reference")))) {
         history.replaceState(null, "", location.pathname);
         go("wallet");
-        await checkMonnify(params.get("monnify"));
+        await checkKoraPay(params.get("korapay") || params.get("reference"));
         return;
       }
       const ref = params.get("reference");

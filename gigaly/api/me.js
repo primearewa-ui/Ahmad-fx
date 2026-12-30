@@ -1,3 +1,4 @@
+import { care } from "../lib/care.js";
 import { admin, userFrom, bad } from "../lib/db.js";
 import { checkPin, makePin } from "../lib/pin.js";
 import { findPlan, placeOrder } from "../lib/orders.js";
@@ -11,6 +12,7 @@ export default async function handler(req, res) {
   const u = await userFrom(req); if (!u) return bad(res, 401, "Log in first.");
   const b = req.body || {}, now = Date.now();
   try {
+    if (["support","refund"].includes(b.action)) return care(admin,u,b,res);
     switch (b.action) {
       case "ahmad":
       case "ahmadChat": {
