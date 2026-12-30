@@ -221,9 +221,9 @@ h1,h2,h3,.logo,.stat b,.tank b,.big,.bal{font-family:Sora,Inter,system-ui,sans-s
 .type-unavailable{background:var(--glass);border:1px solid var(--line);color:var(--ink)}.type-unavailable small{color:var(--mute)}
 .profile-edit{margin:12px 0 16px}.profile-edit h4{font:700 16px Sora,Inter,sans-serif}.profile-edit .row{margin-bottom:4px}
 .add-money-glow{background:linear-gradient(145deg,rgba(255,255,255,.34),rgba(255,255,255,.12)),rgba(36,89,255,.72)!important;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.38);box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 0 0 1px rgba(36,89,255,.12),0 0 22px -8px var(--acc)!important}
-.telegram-float{position:fixed;right:20px;bottom:calc(88px + env(safe-area-inset-bottom,0px));z-index:42;width:50px;height:50px;display:grid;place-items:center;border:1px solid rgba(255,255,255,.65);border-radius:50%;background:linear-gradient(145deg,#35a9e8,#168bd0);color:#fff;box-shadow:0 10px 24px -8px rgba(22,139,208,.72),inset 0 1px 0 rgba(255,255,255,.6);transition:transform .15s}.telegram-float:hover{transform:translateY(-2px)}.telegram-float svg{width:24px;height:24px;fill:currentColor}
+.telegram-float{display:grid;place-items:center;border:1px solid rgba(255,255,255,.65);border-radius:50%;background:linear-gradient(145deg,#35a9e8,#168bd0);color:#fff;box-shadow:0 10px 24px -8px rgba(22,139,208,.72),inset 0 1px 0 rgba(255,255,255,.6);transition:transform .15s}.telegram-float:hover{transform:translateY(-2px)}.telegram-float svg{width:24px;height:24px;fill:currentColor}
 #processing{position:fixed;inset:0;z-index:120;display:none;place-items:center;background:rgba(8,15,32,.48);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);color:#fff}#processing[aria-hidden="false"]{display:grid}.processing-card{display:grid;justify-items:center;gap:12px;width:min(280px,calc(100vw - 40px));padding:26px;border:1px solid rgba(255,255,255,.25);border-radius:26px;background:rgba(18,30,58,.84);box-shadow:0 24px 60px -24px rgba(0,0,0,.7);text-align:center}.processing-logo{width:54px;height:54px;filter:drop-shadow(0 0 12px #39d8b88c)}.processing-card span{font:600 14px Inter,sans-serif}.processing-card small{color:rgba(255,255,255,.7);font-size:12px}
-@media(max-width:899px){.telegram-float{bottom:calc(90px + env(safe-area-inset-bottom,0px))}}@media(prefers-reduced-motion:reduce){.telegram-float{transition:none}}
+@media(prefers-reduced-motion:reduce){.telegram-float{transition:none}}
 .tile{display:flex;flex-direction:column;gap:3px;padding:18px;border-radius:22px;text-decoration:none;color:var(--ink);position:relative;background:linear-gradient(135deg,var(--g1),var(--g2));border:1px solid var(--gb);box-shadow:inset 0 1px 0 var(--gi),0 14px 34px -22px rgba(36,89,255,.5);transition:transform .2s}.tile:active{transform:scale(.97)}@media(hover:hover){.tile:hover{transform:translateY(-3px)}}
 .tile b{font:700 16px Sora,sans-serif}.tile span{font-size:13px;color:var(--mute)}
 .ti{width:46px;height:46px;border-radius:15px;display:grid;place-items:center;color:#fff;margin-bottom:8px;box-shadow:0 8px 18px -8px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.45)}
@@ -298,16 +298,17 @@ body.auth-loading #gigaly-launch{display:grid}
  .bundle-current-label b{font-size:15px}
  .split .buy{width:100%;white-space:normal}
 }
-html{scroll-padding-top:62px}
-.care-bar{position:relative;display:flex;gap:8px;align-items:center;justify-content:flex-end;z-index:35;pointer-events:none}
-.care-bar>*{pointer-events:auto}
-@media(max-width:1449px){.care-bar{margin:0 0 4px;top:0;position:sticky}.care-bar:has(~ #app .buy),.care-bar:has(~ #app .split){position:relative}}
-.care-bar .telegram-float{position:static;width:44px;height:44px}
-.live{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:9px 15px;border-radius:30px;border:1px solid #81e7d577;color:white;background:linear-gradient(118deg,#122853,#084853);box-shadow:0 6px 18px -7px #08214588,inset 0 1px #ffffff35;font:700 12px Inter,system-ui;letter-spacing:.05em;cursor:pointer}
-.live small{font-weight:500;color:#d3e4f2}
-#unread{background:#ffda87;color:#10234a;border-radius:10px;padding:2px 5px}
-.live i{background:#abbac9;border-radius:50%;width:8px;height:8px}
-.live.online i{background:#57ffae;box-shadow:0 0 9px #4affb6}
+html{scroll-padding-bottom:calc(110px + env(safe-area-inset-bottom,0px))}
+.care-bar{pointer-events:none;position:fixed;right:calc(12px + env(safe-area-inset-right,0px));bottom:calc(94px + env(safe-area-inset-bottom,0px));display:grid;gap:8px;z-index:35}
+body:has(vercel-live-feedback) .care-bar{right:48px}
+.care-bar>*{pointer-events:auto;width:44px;height:44px}
+.care-bar svg{width:22px;height:22px}
+.live{position:relative;display:grid;place-items:center;padding:0;border-radius:50%;border:1px solid #ffffff80;color:white;background:linear-gradient(140deg,#14b979,#007956);box-shadow:0 6px 16px -5px #002d2480,inset 0 1px #ffffff35;cursor:pointer}
+#unread,.live i{position:absolute;right:-1px;border:2px solid var(--bg);border-radius:50%;height:13px;width:13px}
+#unread{top:-1px;background:#ffbf42}
+.live i{bottom:-1px;background:#96a3b8}
+.live.online i{background:#4cff9e;box-shadow:0 0 9px #4affb6}
+body.phopen .care-bar,.care-bar .obstructing{visibility:hidden}
 @media(prefers-reduced-motion:no-preference){
 .live{transition:transform .16s}
 .live:hover{transform:translateY(-2px)}
@@ -325,7 +326,7 @@ html{scroll-padding-top:62px}
 #desk-log p{margin:8px 0;background:var(--line);padding:10px;border-radius:15px;white-space:pre-wrap}
 #desk-log .reply{background:#139f9322}
 #desk-log small{display:block}
-@media(min-width:1450px){.care-bar{position:fixed;right:16px;bottom:96px;top:auto;flex-direction:column;align-items:end}}
+
 </style>
 </head>
 <body class="auth-loading">
@@ -341,7 +342,10 @@ html{scroll-padding-top:62px}
 <div id="sheet"></div>
 <nav class="tabbar glass" id="tabbar" aria-label="Main"></nav>
 <div class="care-bar">
-<button class="live" data-desk="chat"><i></i>LIVE CHAT <small id="availability">Offline</small><span id="unread" hidden>New</span></button>
+<button class="live" data-desk="chat" aria-label="LIVE CHAT · Offline" title="LIVE CHAT · Offline">
+  <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Z"/><path d="M7 12h.1m4.8 0h.1m4.8 0h.1" stroke="#087451" stroke-width="2.4" stroke-linecap="round"/></svg>
+  <i></i><span id="unread" hidden></span>
+</button>
 <a class="telegram-float" href="https://t.me/ahmadxnaseer" target="_blank" rel="noopener noreferrer" aria-label="Chat with Gigaly support on Telegram" title="Telegram support"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.7 3.3a1.7 1.7 0 0 0-1.8-.3L2.8 9.6c-1.2.5-1.1 2.2.2 2.6l4.4 1.4 1.7 5.2c.4 1.2 1.9 1.4 2.6.4l2.7-3.5 4.1 3c1 .7 2.4.2 2.6-1l1.9-12.6a1.7 1.7 0 0 0-1.3-1.8ZM9 13l8.4-5.8-6.9 7.3-.3 2.6L9 13Z"/></svg></a>
 </div>
 <dialog id="desk" aria-labelledby="desk-title">
@@ -352,7 +356,7 @@ html{scroll-padding-top:62px}
  <button class="pill glass" data-desk="refund">Refund Centre</button></div>
 </dialog>
 <main id="app"></main>
-<footer><a href="#refund-policy">Refund Policy</a> · <button class="pill glass" data-desk="refund">Refund Centre</button> · © 2026 Gigaly. <a href="https://wa.me/234168844131" style="color:var(--acc)">WhatsApp support</a> · <a href="tel:+2348147944519" style="color:var(--acc)">Call customer service</a>. <a href="#about" style="color:var(--acc)">About and contact</a> · <a href="#terms" style="color:var(--acc)">Terms and privacy</a>. </footer>
+<footer><button class="pill glass" data-desk="chat">LIVE CHAT</button> · <a href="https://t.me/ahmadxnaseer" target="_blank" rel="noopener noreferrer">Telegram</a> · <a href="#refund-policy">Refund Policy</a> · <button class="pill glass" data-desk="refund">Refund Centre</button> · © 2026 Gigaly. <a href="https://wa.me/234168844131" style="color:var(--acc)">WhatsApp support</a> · <a href="tel:+2348147944519" style="color:var(--acc)">Call customer service</a>. <a href="#about" style="color:var(--acc)">About and contact</a> · <a href="#terms" style="color:var(--acc)">Terms and privacy</a>. </footer>
 </div>
 <div id="gphone"></div>
 
@@ -899,6 +903,36 @@ PAGES.notification=()=>{
 render();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+// Only observe the small rectangles occupied by the floating shortcuts.
+// A hidden shortcut keeps its geometry so the control beneath it stays usable.
+{
+  const dock = document.querySelector(".care-bar");
+  const observers = [];
+  function watchControls() {
+    observers.forEach(observer => observer.disconnect());
+    observers.length = 0;
+    const controls = document.querySelectorAll("#app .buy,#app input,#app select,#app .deposit-method button,#app .bundle-current");
+    for (const icon of dock.children) {
+      icon.classList.remove("obstructing");
+      if (!controls.length) continue;
+      const r = icon.getBoundingClientRect(), hits = new Set();
+      const observer = new IntersectionObserver(entries => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) hits.add(entry.target);
+          else hits.delete(entry.target);
+        }
+        icon.classList.toggle("obstructing", hits.size > 0);
+      }, {rootMargin:[-r.top,r.right-innerWidth,r.bottom-innerHeight,-r.left].map(n=>Math.round(n)+"px").join(" ")});
+      controls.forEach(control => observer.observe(control));
+      observers.push(observer);
+    }
+  }
+  new MutationObserver(watchControls).observe(document.getElementById("app"),{childList:true});
+  window.addEventListener("resize",watchControls);
+  watchControls();
+}
+</script>
 <script src="/prod.js"></script>
 </body>
 </html>

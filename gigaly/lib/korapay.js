@@ -6,11 +6,26 @@ const chargeRef = /^GK[a-f0-9]{32}$/;
 const refundRef = /^GR[a-f0-9]{32}$/;
 const money = x => ["number","string"].includes(typeof x) && /^\d{1,6}(\.\d{1,2})?$/.test(String(x)) ? Number(x) : NaN;
 
+// A root slash copied from a phone browser is fine. Reject paths,
+// credentials and query strings so callbacks always use a clean origin.
+function siteOrigin(env) {
+  const site = env.GIGALY_SITE_URL?.trim();
+  if (!site || !URL.canParse(site)) return null;
+  const url = new URL(site);
+  if (url.protocol !== "https:" || url.href !== url.origin + "/") return null;
+  return url.origin;
+}
+
+export function korapaySetupIssues(env = process.env) {
+  const issues = [];
+  if (!env.KORAPAY_SECRET_KEY?.trim()) issues.push("KORAPAY_SECRET_KEY is missing");
+  if (!siteOrigin(env)) issues.push("GIGALY_SITE_URL needs an HTTPS site address without a path");
+  return issues;
+}
+
 export function korapaySettings(env = process.env) {
-  const { KORAPAY_SECRET_KEY: secret, GIGALY_SITE_URL: origin } = env;
-  if (!secret || !origin || !origin.startsWith("https://") || !URL.canParse(origin) ||
-      new URL(origin).origin !== origin) return null;
-  return { secret, origin };
+  const secret = env.KORAPAY_SECRET_KEY?.trim(), origin = siteOrigin(env);
+  return secret && origin ? { secret, origin } : null;
 }
 
 async function request(path, settings, body) {

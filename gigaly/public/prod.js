@@ -51,7 +51,7 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
   };
   const load = async () => {
     const requestToken = token;
-    try { const j = await api("state"); if (requestToken !== token) return; presence(j.chat); S.koraWebhook = j.koraWebhook; S.user = j.user; S.ahmad = j.ahmad; S.ahmadProvider = j.ahmadProvider; S.orders = j.orders; S.users = j.users; S.funds = j.funds; S.sched = j.sched || []; S.opay = j.opay || null; S.vtuAdmin = j.vtuAdmin || null; S.korapay = j.korapay || null; S.rm = j.rm !== false;
+    try { const j = await api("state"); if (requestToken !== token) return; presence(j.chat); S.koraWebhook = j.koraWebhook; S.koraIssue = j.koraIssue; S.user = j.user; S.ahmad = j.ahmad; S.ahmadProvider = j.ahmadProvider; S.orders = j.orders; S.users = j.users; S.funds = j.funds; S.sched = j.sched || []; S.opay = j.opay || null; S.vtuAdmin = j.vtuAdmin || null; S.korapay = j.korapay || null; S.rm = j.rm !== false;
       const selected = S.plans[V.net]?.[V.pi]?.[0], selectedCode = S.plans[V.net]?.[V.pi]?.[5];
       S.plans = Object.assign({}, S.plans, j.plans);
       if (j.cfg?.vtuCatalogue && V.svc === "data") V.pi = Math.max(0,S.plans[V.net].findIndex(p=>selectedCode ? p[5]===selectedCode : p[0]===selected)); S.notices = j.notices; S.cfg = Object.assign({}, S.cfg, j.cfg); }
@@ -443,7 +443,8 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
   }, true);
   window.syncPlans = () => {}; // the server already sends the right prices for each customer
   const korapayCard = prefix => {
-    if (!S.korapay) return "";
+    if (!S.korapay) return S.user?.role==="admin" && S.koraIssue
+      ? `<div class="note" style="overflow-wrap:anywhere"><b>KoraPay · Admin only</b><p>${esc(S.koraIssue)}</p></div>` : "";
     if (S.korapay.unavailable) return '<p class="sub">KoraPay payment history is unavailable.</p>';
     return `<section class="note deposit-method" data-korapay>
       <h3><i>${ico("wallet",18)}</i> KoraPay</h3>
@@ -526,8 +527,10 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
   const presence = summary => {
     clearTimeout(presenceTimer);
     const online = !!summary?.online;
-    $("availability").textContent = online ? "Online" : "Offline";
-    document.querySelector(".live").classList.toggle("online",online);
+    const live = document.querySelector(".live");
+    live.title = "LIVE CHAT · " + (online ? "Online" : "Offline") + (summary?.unread ? " · New messages" : "");
+    live.setAttribute("aria-label", live.title);
+    live.classList.toggle("online",online);
     $("unread").hidden = !summary?.unread;
     if (online) presenceTimer = setTimeout(()=>presence({unread:!$("unread").hidden}),Math.min(45,summary.ttl??45)*1000);
   };
@@ -563,7 +566,7 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
       const actions = `<div class="row"><button class="pill glass" data-desk="refund">${name==="admin"?"Manage refunds":"Refund Centre"}</button>
         ${name==="admin"?'<button class="pill acc" data-desk="chat">Support inbox</button>':'<a class="pill glass" href="'+SUPPORT_URL+'">WhatsApp support</a>'}</div>`;
       if (name==="admin" && V.at==="st") return actions+html+
-        `<div class="note" style="overflow-wrap:anywhere">KoraPay webhook: ${esc(S.koraWebhook||"Configure KoraPay in Vercel first")}</div>`;
+        `<div class="note" style="overflow-wrap:anywhere">KoraPay webhook: ${esc(S.koraWebhook||S.koraIssue||"Configure KoraPay in Vercel first")}</div>`;
       return name==="admin" ? actions+html : html+actions;
     };
   }

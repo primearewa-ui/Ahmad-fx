@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createHmac} from "node:crypto";
-import {startCheckout, verifyCheckout, korapayWebhook, korapaySettings, initiateRefund} from "../lib/korapay.js";
+import {startCheckout, verifyCheckout, korapayWebhook, korapaySettings, korapaySetupIssues, initiateRefund} from "../lib/korapay.js";
 
 test("hosted checkout, signed events and independent KoraPay charge/refund queries", async t=>{
   const env={GIGALY_SITE_URL:"https://gigaly.example",KORAPAY_SECRET_KEY:"fixture"};
@@ -64,4 +64,18 @@ test("hosted checkout, signed events and independent KoraPay charge/refund queri
   await initiateRefund({ref,source_ref:reference,amount:500},cfg);
   assert.equal(await event("refund.success",{reference:ref}),200);
   assert.deepEqual(settlements.at(-1),{name:"finish_kora_refund",args:{rid:ref,payment:reference,total:500,succeeded:true}});
+});
+
+test("checkout setup accepts a copied site URL and diagnoses missing settings without revealing keys",()=>{
+  const env={GIGALY_SITE_URL:" https://gigaly.example/ ",KORAPAY_SECRET_KEY:"fixture"};
+  assert.equal(korapaySettings(env).origin,"https://gigaly.example");
+  assert.deepEqual(korapaySetupIssues(env),[]);
+  for(const site of ["http://gigaly.example","https://user@gigaly.example/","https://gigaly.example/path","https://gigaly.example/?a=1",""]) {
+    const bad={...env,GIGALY_SITE_URL:site};
+    assert.equal(korapaySettings(bad),null);
+    assert.match(korapaySetupIssues(bad).join(),/^GIGALY_SITE_URL/);
+    assert.ok(!korapaySetupIssues(bad).join().includes(env.KORAPAY_SECRET_KEY));
+  }
+  assert.equal(korapaySettings({...env,KORAPAY_SECRET_KEY:" "}),null);
+  assert.equal(korapaySetupIssues({}).length,2);
 });

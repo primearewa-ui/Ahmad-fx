@@ -1,4 +1,4 @@
-import { korapaySettings } from "../lib/korapay.js";
+import { korapaySettings, korapaySetupIssues } from "../lib/korapay.js";
 import { networks, partnerEnabled } from "../lib/vtung.js";
 import { cachedPlans, environment } from "../lib/vtung-catalogue.js";
 import { admin, userFrom } from "../lib/db.js";
@@ -32,14 +32,17 @@ export default async function handler(req, res) {
       const report = await admin.rpc("vtu_profit_report",{env:environment()});
       out.vtuAdmin = { plans:all.flat(), sync:sync.data || [], syncError:!!sync.error || vtuCatalogueError, report:report.data || null, reportError:!!report.error };
     }
-    if (korapaySettings()) {
+    const kora = korapaySettings();
+    if (kora) {
       const payments = await admin.from("korapay_topups")
         .select("payment_ref,transaction_ref,amount,status,created_at,credited_at")
         .eq("user_id", u.id).order("created_at", { ascending: false }).limit(30);
       out.korapay = { history: payments.data || [], unavailable: !!payments.error };
     }
-    if (u.role === "admin" && !u.suspended && korapaySettings())
-      out.koraWebhook = korapaySettings().origin + "/api/webhooks/korapay";
+    if (u.role === "admin" && !u.suspended) {
+      if (kora) out.koraWebhook = kora.origin + "/api/webhooks/korapay";
+      else out.koraIssue = korapaySetupIssues().join(". ") + ". Check this deployment’s Vercel variables and redeploy.";
+    }
     const isA = u.role === "admin";
     out.user = { name: u.name, email: u.email, role: u.role, code: u.ref_code };
     let oq = admin.from("orders").select("*, profiles(email)").order("id", { ascending: false }).limit(300);
