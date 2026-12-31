@@ -4,14 +4,26 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
   let cfg, sb, callbackSession = null;
   const accountMessage = document.getElementById("account-wait-message");
   const accountRetry = document.getElementById("account-wait-retry");
-  function pendingAccount(message, retry) {
+  const accountSignout = document.getElementById("account-wait-signout");
+  function pendingAccount(message, retry, signout) {
     document.body.classList.remove("auth-loading");
     document.body.classList.add("account-pending");
     accountMessage.textContent = message;
     accountRetry.hidden = !retry;
     accountRetry.onclick = retry || null;
+    accountSignout.hidden = !signout;
+    accountSignout.onclick = signout || null;
   }
-  const pendingError = retry => pendingAccount("We couldn't load your account. Check your connection and try again.", retry);
+  const pendingError = (retry, signout) => pendingAccount("We couldn't load your account. Check your connection and try again.", retry, signout);
+  const signOutFromPending = async () => {
+    accountSignout.disabled = true;
+    try {
+      const {error} = await sb.auth.signOut();
+      if (error) throw error;
+    } catch {
+      accountMessage.textContent = "Could not sign out. Check your connection and try again.";
+    } finally { accountSignout.disabled = false; }
+  };
   const query=new URLSearchParams(location.search);
   const google=query.get("google");
   const fragment=new URLSearchParams(location.hash.slice(1));
@@ -48,11 +60,11 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
   try {
     const configController = new AbortController();
     const configTimeout = setTimeout(() => configController.abort(), 15000);
-    let r;
-    try { r = await fetch("/api/config", {signal:configController.signal}); }
-    finally { clearTimeout(configTimeout); }
-    if (!r.ok) throw new Error("Could not load site settings.");
-    cfg = await r.json();
+    try {
+      const r = await fetch("/api/config", {signal:configController.signal});
+      if (!r.ok) throw new Error("Could not load site settings.");
+      cfg = await r.json();
+    } finally { clearTimeout(configTimeout); }
     if(google||oauthError||query.has("code")){
       history.replaceState(null,"","/");
       sb=supabase.createClient(cfg.url,cfg.anon,{auth:{flowType:"pkce",detectSessionInUrl:false}});
@@ -66,6 +78,7 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
       await googleFlow();
       clearTimeout(wait);
       if (!callbackSession) return;
+      pendingAccount("Loading your account…");
     } else {
       sb = supabase.createClient(cfg.url, cfg.anon);
     }
@@ -154,7 +167,7 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
       S.plans = Object.assign({}, S.plans, j.plans);
       if (j.cfg?.vtuCatalogue && V.svc === "data") V.pi = Math.max(0,S.plans[V.net].findIndex(p=>selectedCode ? p[5]===selectedCode : p[0]===selected)); S.notices = j.notices; S.cfg = Object.assign({}, S.cfg, j.cfg); }
     catch (e) { if (requestToken === token) {
-      if (requestToken && document.body.classList.contains("account-pending")) pendingError(() => { pendingAccount("Loading your account…"); void load(); });
+      if (requestToken && document.body.classList.contains("account-pending")) pendingError(() => { pendingAccount("Loading your account…"); void load(); }, signOutFromPending);
       else { say("Could not refresh your account. Check your connection and try again."); toast("Could not refresh your account. Check your connection and try again."); }
     }
       return;
