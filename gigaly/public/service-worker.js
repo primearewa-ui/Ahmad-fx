@@ -1,4 +1,4 @@
-const CACHE = "gigaly-shell-v8";
+const CACHE = "gigaly-shell-v9";
 const LOGOS = new Set(["/brand/gigaly-mark.svg", "/brand/gigaly-192.png", "/brand/gigaly-512.png", "/brand/gigaly-maskable-512.png",
   "/brand/gigaly-apple-180.png", "/logos/mtn.png", "/logos/airtel.png", "/logos/glo.jpeg", "/logos/9mobile.jpeg"]);
 const SHELL = ["/", "/manifest.webmanifest", "/prod.js", ...LOGOS];
