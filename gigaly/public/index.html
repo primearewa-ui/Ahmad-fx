@@ -376,7 +376,13 @@ body.phopen .care-bar,.care-bar .obstructing{visibility:hidden}
 #desk-state{font-size:14px;margin:10px 0}
 .conversation{display:grid;width:100%;border-radius:16px;padding:12px;color:inherit;text-align:left;gap:4px;cursor:pointer;margin:6px 0}
 .conversation small{color:var(--mute)}
-#desk[data-mode="chat"] [data-desk="refund"]{display:none}
+.google-entry{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:48px;margin-top:18px;padding:10px;border:1px solid #cbd5e1;border-radius:24px;background:#fff;color:#1f2937;font:600 15px Inter,sans-serif;box-shadow:0 4px 14px #09163515;cursor:pointer}
+.google-entry:active{background:#eaf1ff}
+.email-divider{display:flex;gap:12px;align-items:center;margin:16px 0 0;color:var(--mute);font-size:12px}
+.email-divider::before,.email-divider::after{content:"";height:1px;background:var(--line);flex:1}
+[data-act="availability"]::before{content:"";width:10px;height:10px;border-radius:50%;background:#93a4bb}
+[data-act="availability"][aria-checked=true]::before{background:#1cd59b;box-shadow:0 0 8px #1cd59b88}
+#refund-contact:not(:empty){margin-top:12px}
 #support-count{font-variant-numeric:tabular-nums}
 #desk-log small{display:block}
 
@@ -425,8 +431,7 @@ body.phopen .care-bar,.care-bar .obstructing{visibility:hidden}
  <div class="desk-head"><h2 id="desk-title"></h2><button class="pill glass" aria-label="Close" onclick="this.closest('dialog').close()">×</button></div>
  <div id="desk-alert" role="status"></div><div id="desk-status" role="status"></div>
  <div id="desk-body"></div>
- <div class="row"><a class="pill glass" href="https://wa.me/234168844131">WhatsApp support</a>
- <button class="pill glass" data-desk="refund">Refund Centre</button></div>
+ <div id="refund-contact"></div>
 </dialog>
 <main id="app"></main>
 <footer>
@@ -791,7 +796,14 @@ PAGES["refund-policy"]=()=>`<article class="page narrow"><h1>Refund Policy</h1>
 PAGES.data=PAGES.airtime=PAGES.pins=PAGES.power=PAGES.tv=svcPage;
 PAGES.buy=()=>{const u=S.user&&me(),last=u&&S.orders.filter(o=>o.u===u.email).slice(-1)[0],nt=S.notices[S.notices.length-1];
 return `<div class="page">${u?`<div class="hello"><h1>${greet()}, ${esc(u.name)}</h1><p class="sub">What would you like to do today?</p></div><div class="hgrid"><div class="card glass"><span class="sub">Wallet balance</span><b class="bal">${balanceControl(u.balance)}</b><div class="row" style="margin:0"><a class="pill acc add-money-glow" href="#wallet">${ico("plus",16)} Add money</a><a class="pill glass" href="#rewards">${ico("trophy",16)} ${LV[lev(pts())][0]} · ${pts()} pts</a></div></div><div class="card glass"><span class="sub">Last order</span>${last?`<b>${esc(last.net)} ${esc(last.plan)}</b><span class="sub">${N(last.amt)} · ${esc(last.phone)}</span><div class="row" style="margin:4px 0 0"><button class="pill glass" data-act="redo" data-v="${esc(last.id)}">Buy again</button></div>`:`<b>No orders yet</b><span class="sub">Pick a service below to start.</span>`}</div><div class="card glass"><span class="sub">${nt?"Latest notice":"Daily tip"}</span>${nt?`<b>${esc(nt.t)}</b><span class="sub">${esc(nt.m)}</span>`:`<span class="sub">${esc(TIPS[Math.floor(Date.now()/864e5)%TIPS.length])}</span>`}</div></div>`:`<div class="hero2"><span class="eyebrow">Data · Airtime · Bills · Pins</span><h1>Everything you top up, in one place.</h1><p class="lead">Fund your wallet once. Pay for data, airtime, electricity, cable TV and exam pins in seconds.</p><div class="row"><a class="pill acc big" href="#signup">Create free account</a><a class="pill glass big" href="#login">Log in</a></div></div>`}<h3 class="sech">Services</h3><div class="tiles home-services">${SV2.map(s=>tile(s[0],s[1],s[2],s[3],s[4],S.cfg.off[SM[s[0]]])).join("")}</div></div>`};
-PAGES.signup=PAGES.login=()=>{const s=V.mode==="signup";return `<div class="auth"><div class="brandp glass"><div class="logo"><img src="/brand/gigaly-mark.svg" alt="" width="36" height="36"><span>GIGA<i>SUB</i></span></div><h2>One wallet for everything you top up</h2><ul><li>${ico("check",18)}Data, airtime, bills and exam pins</li><li>${ico("check",18)}PIN-protected payments</li><li>${ico("check",18)}Rewards on every order</li></ul></div><div class="card glass formp"><div class="seg" role="group" aria-label="Account"><button data-act="mode" data-v="login" aria-pressed="${!s}">Log in</button><button data-act="mode" data-v="signup" aria-pressed="${s}">Create account</button></div><h2 style="margin-bottom:4px">${s?"Join GIGASUB":"Welcome back"}</h2><p class="sub">${s?"Create your account in under a minute.":"Log in to your wallet and orders."}</p>${s?`<label for="nm">Full name</label><input id="nm" autocomplete="name">`:""}<label for="em">Email</label><input id="em" type="email" autocomplete="email"><label for="pw">Password</label><div class="pwrow"><input id="pw" type="password" autocomplete="${s?"new-password":"current-password"}"><button type="button" class="eye" data-act="eye" aria-label="Show or hide password">${ico("eye",18)}</button></div>${msg()}<button class="buy" data-act="auth">${s?"Create account":"Log in"}</button>${s?`<p class="sub" style="font-size:13px;margin-top:10px">By creating an account you agree to the <a href="#terms" style="color:var(--acc)">Terms</a>.</p>`:`<div class="row"><button class="pill glass" data-act="forgot">Forgot password?</button></div>`}<div class="row"><button class="pill glass" data-act="quickShop" data-v="data">${ico("phone",17)} Buy Data on mini-phone</button><a href="#buy">Browse services</a></div></div></div>`};
+PAGES.signup=PAGES.login=()=>{const s=V.mode==="signup";return `<div class="auth"><div class="brandp glass"><div class="logo"><img src="/brand/gigaly-mark.svg" alt="" width="36" height="36"><span>GIGA<i>SUB</i></span></div><h2>One wallet for everything you top up</h2><ul><li>${ico("check",18)}Data, airtime, bills and exam pins</li><li>${ico("check",18)}PIN-protected payments</li><li>${ico("check",18)}Rewards on every order</li></ul></div><div class="card glass formp"><div class="seg" role="group" aria-label="Account"><button data-act="mode" data-v="login" aria-pressed="${!s}">Log in</button><button data-act="mode" data-v="signup" aria-pressed="${s}">Create account</button></div><h2 style="margin-bottom:4px">${s?"Join GIGASUB":"Welcome back"}</h2><p class="sub">${s?"Create your account in under a minute.":"Log in to your wallet and orders."}</p>
+<button class="google-entry" type="button" data-act="google">
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 48 48">
+<path fill="#4285F4" d="M45 24.5c0-1.5-.13-3-.4-4.5H24v8.5h11.8a10 10 0 0 1-4.4 6.6v5.6h7.2C42.8 36.8 45 31.2 45 24.5"/>
+<path fill="#34A853" d="M24 46c6 0 11-2 14.6-5.3l-7.2-5.6A13.2 13.2 0 0 1 11.5 28H4.3v5.8A22 22 0 0 0 24 46"/>
+<path fill="#FBBC05" d="M11.5 28a13 13 0 0 1 0-8v-5.8H4.3a22 22 0 0 0 0 19.6Z"/>
+<path fill="#EA4335" d="M24 10.7c3.3 0 6 1.1 8.3 3.3l6.3-6.3A21 21 0 0 0 24 2 22 22 0 0 0 4.3 14.2l7.2 5.8A13.2 13.2 0 0 1 24 10.7"/>
+</svg>Continue with Google</button><div class="email-divider">or use email</div>${s?`<label for="nm">Full name</label><input id="nm" autocomplete="name">`:""}<label for="em">Email</label><input id="em" type="email" autocomplete="email"><label for="pw">Password</label><div class="pwrow"><input id="pw" type="password" autocomplete="${s?"new-password":"current-password"}"><button type="button" class="eye" data-act="eye" aria-label="Show or hide password">${ico("eye",18)}</button></div>${msg()}<button class="buy" data-act="auth">${s?"Create account":"Log in"}</button>${s?`<p class="sub" style="font-size:13px;margin-top:10px">By creating an account you agree to the <a href="#terms" style="color:var(--acc)">Terms</a>.</p>`:`<div class="row"><button class="pill glass" data-act="forgot">Forgot password?</button></div>`}<div class="row"><button class="pill glass" data-act="quickShop" data-v="data">${ico("phone",17)} Buy Data on mini-phone</button><a href="#buy">Browse services</a></div></div></div>`};
 PAGES.help=()=>`<div class="page"><h2 style="margin-bottom:14px">Help</h2><div class="split"><div>${FAQ.map(f=>`<details class="faq glass"><summary>${f[0]}</summary><p class="sub">${f[1]}</p></details>`).join("")}</div><div class="card glass"><h3 style="margin-bottom:6px">Need a hand?</h3><p class="sub">Send your order ID and we will check it.</p>${supportLinks()}<h3 style="margin:16px 0 6px">How it works</h3><p class="sub">1. Create an account. 2. Add money to your wallet. 3. Pick a service, enter the number and approve with your PIN.</p><div class="row"><a class="pill glass" href="#terms">Terms</a><a class="pill glass" href="#about">About</a></div></div></div></div>`;
 PAGES.rewards=gated(()=>MT("Rewards",SCR.rew()));PAGES.insights=gated(()=>MT("Insights",SCR.ins()));PAGES.contacts=gated(()=>MT("Contacts",SCR.con()));PAGES.auto=gated(()=>MT("Auto-buy",SCR.auto()));
 PAGES.planner=()=>MT("Data planner",SCR.plan());PAGES.calc=()=>MT("Calculator",SCR.calc());PAGES.memo=()=>MT("Memo",SCR.memo());PAGES.prices=()=>MT("Prices",SCR.prc());PAGES.settings=()=>MT("Settings",SCR.set());
@@ -1067,7 +1079,7 @@ render();
   function watchControls() {
     observers.forEach(observer => observer.disconnect());
     observers.length = 0;
-    const controls = document.querySelectorAll("#app .buy,#app input,#app select,#app .deposit-method button,#app .bundle-current,.quick-head a,.faq summary,.foot-panel");
+    const controls = document.querySelectorAll("#app .buy,#app .google-entry,#app input,#app select,#app .deposit-method button,#app .bundle-current,.quick-head a,.faq summary,.foot-panel");
     for (const icon of dock.children) {
       icon.classList.remove("obstructing");
       if (!controls.length) continue;

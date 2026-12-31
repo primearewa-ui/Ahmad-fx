@@ -1,8 +1,8 @@
 // Loaded only when a support panel is opened. Keep drafts across incoming messages.
-export function openDesk({mode,api,sb,presence,load}) {
+export function openDesk({mode,api,sb,presence,load,availabilityButton}) {
   const root = $("desk-body"), status = $("desk-status"), staff = S.user.role==="admin";
   const chat = mode==="chat";
-  let stopped=false, peer=null, channel, fallback, heartbeat, active=false, fetching=false, queued=false, page=0;
+  let stopped=false, peer=null, channel, fallback, fetching=false, queued=false, page=0;
   const call = (op,args={})=>api("me",{action:chat?"support":"refund",op,...args});
   const date = t=>new Date(t).toLocaleString();
   const button = (op,label)=>`<button class="pill glass" type="button" data-op="${op}">${label}</button>`;
@@ -17,7 +17,6 @@ export function openDesk({mode,api,sb,presence,load}) {
     else if(bottom) log.scrollTop=log.scrollHeight;
   }
   function showChat(data) {
-    presence(data);
     if (!$("desk-state")) {
       root.innerHTML=`${staff?'<div class="row" id="staff-controls"></div>':""}
         <div id="desk-state" class="sub"></div><div id="inbox"></div>
@@ -28,15 +27,23 @@ export function openDesk({mode,api,sb,presence,load}) {
     const inbox=staff&&!peer;
     $("thread").hidden=inbox;
     if(staff){
-      $("staff-controls").innerHTML=inbox?button("toggle",active?"Go offline":"Go online"):
+      $("staff-controls").innerHTML=inbox?availabilityButton():
         button("back","← Inbox")+button(data.closed?"reopen":"close",data.closed?"Reopen":"Resolve");
       const threads=data.threads||[];
       $("inbox").innerHTML=inbox?(threads.map(t=>`<button class="conversation glass" data-op="open" data-peer="${esc(t.user_id)}">
         <b>${esc(t.email)}</b><small>${date(t.updated_at)} · ${t.closed?"Resolved":"Open"}${t.pending?" · "+t.pending+" unread":""}</small></button>`).join("")||"<p>No conversations here.</p>")+
         `<div class="row">${page?button("prev","Previous"):""}${threads.length===25?button("next","Next"):""}</div>`:"";
     }
-    $("desk-state").textContent=inbox?(data.online?"Online":"Offline")+" · "+data.count+" unread":
-      (staff?customer:data.online?"Online":"Offline")+(data.closed?" · Resolved":"");
+    const label=$("desk-state");
+    label.replaceChildren();
+    if(!staff || inbox){
+      const availability=document.createElement("span");
+      availability.id="availability";
+      label.append(availability);
+      presence(data);
+    }else {label.textContent=customer;presence(data)}
+    if(inbox)label.append(" · "+data.count+" unread");
+    else if(data.closed)label.append(" · Resolved");
     if(inbox)return;
     const latest=data.messages||[];
     if(!messages.length)more=latest.length===60;
@@ -88,29 +95,9 @@ export function openDesk({mode,api,sb,presence,load}) {
       if (queued) { queued=false; void refresh(); }
     }
   }
-  async function availability(on) {
-    clearInterval(heartbeat);
-    active=on;
-    const beat=async()=>{
-      try {
-        const summary=await call(on?"online":"offline");
-        if (!stopped && active===on) {
-          presence(summary);
-          if(!$("staff-controls"))return;
-          if (peer) return;
-          $("staff-controls").innerHTML=button("toggle",on?"Go offline":"Go online");
-          $("desk-state").textContent=(summary.online?"Online":"Offline")+" · "+summary.count+" unread";
-        }
-      } catch { message("Presence unavailable. Check your connection."); }
-    };
-    if (on) heartbeat=setInterval(beat,20000);
-    await beat();
-  }
   function disconnect() {
     clearInterval(fallback);
-    clearInterval(presencePoll);
     if (channel) { const old=channel; channel=null; void sb.removeChannel(old); }
-    if (active) void availability(false);
   }
   function connect() {
     if (document.hidden || stopped) return disconnect();
@@ -125,23 +112,6 @@ export function openDesk({mode,api,sb,presence,load}) {
         if (state==="SUBSCRIBED") void refresh();
         else fallback=setInterval(refresh,15000);
       });
-    // Presence expires even when nobody sends a message.
-    watchPresence();
-  }
-  let presencePoll;
-  function watchPresence(){
-    clearInterval(presencePoll);
-    presencePoll=setInterval(async()=>{
-      if (stopped||document.hidden) return;
-      try {
-        const summary=await call("summary");
-        if (!stopped) {
-          presence(summary);
-          const label=$("desk-state");
-          if (label && summary.online!==label.textContent.startsWith("Online")) void refresh();
-        }
-      } catch { if (!stopped) presence(null); }
-    },30000);
   }
   root.onsubmit=async e=>{
     e.preventDefault();
@@ -192,7 +162,6 @@ export function openDesk({mode,api,sb,presence,load}) {
       }catch(err){message(err.message);btn.disabled=false}
       return;
     }
-    if (op==="toggle") return availability(!active);
     if (op==="next") page++;
     if (op==="prev") page--;
     if (["next","prev","refresh"].includes(op)) return refresh();
@@ -226,7 +195,6 @@ export function openDesk({mode,api,sb,presence,load}) {
     stopped=true;
     document.removeEventListener("visibilitychange",visible);
     window.removeEventListener("pagehide",disconnect);
-    clearInterval(presencePoll);
     disconnect();
     root.onclick=root.onsubmit=null;
   }};
