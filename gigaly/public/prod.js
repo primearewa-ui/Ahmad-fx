@@ -18,7 +18,7 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
   const signOutFromPending = async () => {
     accountSignout.disabled = true;
     try {
-      const {error} = await sb.auth.signOut();
+      const {error} = await sb.auth.signOut({scope:"local"});
       if (error) throw error;
     } catch {
       accountMessage.textContent = "Could not sign out. Check your connection and try again.";
@@ -168,7 +168,12 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
       if (j.cfg?.vtuCatalogue && V.svc === "data") V.pi = Math.max(0,S.plans[V.net].findIndex(p=>selectedCode ? p[5]===selectedCode : p[0]===selected)); S.notices = j.notices; S.cfg = Object.assign({}, S.cfg, j.cfg); }
     catch (e) { if (requestToken === token) {
       if (requestToken && document.body.classList.contains("account-pending")) pendingError(() => { pendingAccount("Loading your account…"); void load(); }, signOutFromPending);
-      else { say("Could not refresh your account. Check your connection and try again."); toast("Could not refresh your account. Check your connection and try again."); }
+      else {
+        say("Could not refresh your account. Check your connection and try again.");
+        toast("Could not refresh your account. Check your connection and try again.");
+        render();
+        watchInbox();
+      }
     }
       return;
     } finally { clearTimeout(timeout); }

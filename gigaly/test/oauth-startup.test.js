@@ -23,6 +23,8 @@ async function run({ search = "", session = null, states = [], initialEvent = tr
     contains(v){ return classes.has(v); }
   }};
   const events = {};
+  const listeners = {};
+  const timerEvents = [];
   const location = {
     origin:"https://ahmad-fx-seven.vercel.app", pathname:"/", search, hash:"",
     replacements:[],
@@ -39,7 +41,7 @@ async function run({ search = "", session = null, states = [], initialEvent = tr
   const sb = {
     auth:{
       async exchangeCodeForSession(){ calls.exchange++; if(exchangeDelay) await new Promise(resolve=>setTimeout(resolve,exchangeDelay)); return {data:{session},error:null}; },
-      async signOut(){ calls.signout++; if(signoutError) return {error:new Error("failed")}; events.auth("SIGNED_OUT",null); return {error:null}; },
+      async signOut(options){ calls.signout++; calls.scope=options?.scope; if(signoutError) return {error:new Error("failed")}; events.auth("SIGNED_OUT",null); return {error:null}; },
       onAuthStateChange(fn){ events.auth=fn; if(initialEvent) queueMicrotask(()=>fn("INITIAL_SESSION",session)); },
       async getSession(){ return {data:{session},error:null}; }
     },
@@ -51,7 +53,7 @@ async function run({ search = "", session = null, states = [], initialEvent = tr
   const doc = {
     body, hidden:true, activeElement:null,
     getElementById:element, querySelector:()=>element("live"), querySelectorAll:()=>[],
-    addEventListener(){}, createElement:()=>element("created")
+    addEventListener(type,fn){ (listeners[type] ||= []).push(fn); }, createElement:()=>element("created")
   };
   const window = {addEventListener(){},matchMedia:()=>({matches:false})};
   const context = {
@@ -61,7 +63,10 @@ async function run({ search = "", session = null, states = [], initialEvent = tr
     localStorage:{setItem(){},getItem(){return null}},
     sessionStorage:{setItem(){},getItem(){return "1"},removeItem(){}},
     supabase:{createClient:()=>sb}, URLSearchParams, URL, AbortController,
-    setTimeout:(fn,ms)=>setTimeout(fn,ms>=15000?60:ms), clearTimeout,
+    setTimeout:(fn,ms)=>setTimeout(()=>{
+      fn();
+      if(ms>=15000) timerEvents.push({retryHidden:element("account-wait-retry").hidden, message:element("account-wait-message").textContent});
+    },ms>=15000?60:ms), clearTimeout,
     setInterval:()=>0, clearInterval, queueMicrotask, console,
     fetch:async (url,{signal}={})=>{
       if(url==="/api/config") return {ok:true,json:async()=>{
@@ -80,7 +85,7 @@ async function run({ search = "", session = null, states = [], initialEvent = tr
   };
   vm.createContext(context);
   await vm.runInContext(source, context);
-  return {classes,elements,element,events,location,calls,S};
+  return {classes,elements,element,events,listeners,timerEvents,location,calls,S};
 }
 
 const user={name:"Customer",email:"customer@example.test",role:"customer"};
@@ -152,6 +157,7 @@ test("a stalled configuration body exposes recovery", async()=>{
 
 test("late callback success removes the obsolete retry action", async()=>{
   const app=await run({search:"?google=return&code=synthetic",session,exchangeDelay:90,states:["hang"]});
+  assert.ok(app.timerEvents.some(e=>e.retryHidden===false && /Sign-in is taking longer/.test(e.message)));
   assert.equal(app.element("account-wait-retry").hidden,true);
   assert.equal(app.element("account-wait-retry").onclick,null);
 });
@@ -165,6 +171,7 @@ test("a missing profile lets the customer sign out explicitly", async()=>{
   await app.element("account-wait-signout").onclick();
   await tick();
   assert.equal(app.calls.signout,1);
+  assert.equal(app.calls.scope,"local");
   assert.equal(app.classes.has("account-pending"),false);
 });
 
@@ -179,4 +186,18 @@ test("a sign-out error keeps recovery available", async()=>{
   assert.equal(app.classes.has("account-pending"),true);
   assert.equal(app.element("account-wait-signout").disabled,false);
   assert.match(app.element("account-wait-message").textContent,/Could not sign out/);
+});
+
+
+test("a failed account refresh still renders the current account", async()=>{
+  const app=await run({session,states:[state,"error"]});
+  await tick();
+  const before=app.calls.renders;
+  const button={dataset:{act:"opayRefresh"}};
+  await app.listeners.click[0]({
+    target:{closest:()=>button},stopImmediatePropagation(){},preventDefault(){}
+  });
+  assert.ok(app.calls.renders > before);
+  assert.equal(app.S.user.email,user.email);
+  assert.equal(app.classes.has("account-pending"),false);
 });
