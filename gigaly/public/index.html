@@ -309,6 +309,10 @@ textarea{width:100%;padding:13px 15px;border-radius:15px;border:1px solid var(--
 @media(max-width:520px){.phone{right:50%;transform:translateX(50%)}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 body.auth-loading #app,body.auth-loading #acct,body.auth-loading #tabbar{visibility:hidden}
+#account-wait{display:none}
+#account-wait button[hidden]{display:none}
+body.account-pending #account-wait{display:block}
+body.account-pending :is(#app,#acct,#tabbar,#menu,#burger,#gphone,.care-bar){display:none!important}
 #gigaly-launch{display:none;position:fixed;inset:0;z-index:100;place-content:center;justify-items:center;gap:16px;background:radial-gradient(ellipse at center,#18364b,#07101f 65%);color:#f2fffb;letter-spacing:.04em}
 #gigaly-launch img{width:112px;height:112px;border-radius:24px;filter:drop-shadow(0 0 24px #42e6c49c);animation:gigaly-halo 1.2s ease-out 2 alternate}
 #gigaly-launch strong{font-size:25px}
@@ -409,6 +413,11 @@ body.phopen .care-bar,.care-bar .obstructing{visibility:hidden}
 <body class="auth-loading">
 <div id="gigaly-launch" aria-hidden="true"><img src="/brand/gigaly-mark.svg" alt="" width="112" height="112"><strong>GIGASUB</strong></div>
 <div class="wrap">
+<section id="account-wait" class="card glass" role="status" aria-live="polite" style="margin:24px auto;max-width:500px">
+  <h2>GIGASUB dashboard</h2><p id="account-wait-message">Loading your account…</p>
+  <button id="account-wait-retry" class="pill acc" type="button" hidden>Try again</button>
+  <button id="account-wait-signout" class="pill glass" type="button" hidden>Sign out</button>
+</section>
 <header>
 <a class="logo" href="#buy"><img src="/brand/gigaly-mark.svg" alt="" width="36" height="36"><span>GIGA<i>SUB</i></span></a>
 <nav class="menu glass" id="menu" aria-label="Main"></nav>
@@ -867,7 +876,7 @@ let entered=false;
 function route(){
   const hash=location.hash.slice(1);
   let pg=Object.hasOwn(PAGES,hash)?hash:(S.user?"buy":"login");
-  if(!document.body.classList.contains("auth-loading")){
+  if(!document.body.classList.contains("auth-loading") && !document.body.classList.contains("account-pending")){
     if(S.user && ["login","signup"].includes(pg))pg="buy";
     if(!S.user && ["wallet","settings","activity","admin","rewards"].includes(pg))pg="login";
     if(!entered && !history.state?.gigasub && !history.state?.phone && !/[?&](reference|korapay|code|notification)=/.test(location.search)){

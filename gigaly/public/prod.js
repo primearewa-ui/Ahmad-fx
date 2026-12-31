@@ -1,7 +1,29 @@
 // Connects the storefront (index.html) to the real backend. Runs after the page script.
 try { const q = new URLSearchParams(location.search).get("ref"); if (q) localStorage.setItem("gigaly-ref", q.slice(0, 12)); } catch (e) {}
 (async () => {
-  let cfg, sb;
+  let cfg, sb, callbackSession = null;
+  const accountMessage = document.getElementById("account-wait-message");
+  const accountRetry = document.getElementById("account-wait-retry");
+  const accountSignout = document.getElementById("account-wait-signout");
+  function pendingAccount(message, retry, signout) {
+    document.body.classList.remove("auth-loading");
+    document.body.classList.add("account-pending");
+    accountMessage.textContent = message;
+    accountRetry.hidden = !retry;
+    accountRetry.onclick = retry || null;
+    accountSignout.hidden = !signout;
+    accountSignout.onclick = signout || null;
+  }
+  const pendingError = (retry, signout) => pendingAccount("We couldn't load your account. Check your connection and try again.", retry, signout);
+  const signOutFromPending = async () => {
+    accountSignout.disabled = true;
+    try {
+      const {error} = await sb.auth.signOut({scope:"local"});
+      if (error) throw error;
+    } catch {
+      accountMessage.textContent = "Could not sign out. Check your connection and try again.";
+    } finally { accountSignout.disabled = false; }
+  };
   const query=new URLSearchParams(location.search);
   const google=query.get("google");
   const fragment=new URLSearchParams(location.hash.slice(1));
@@ -30,24 +52,40 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
       if(origin!==site||google!=="return"||!code)return fail("redirect");
       const {data,error}=await sb.auth.exchangeCodeForSession(code);
       if(error||!data.session)return fail("redirect");
-      location.replace("/#buy");
+      callbackSession = data.session;
+      try { sessionStorage.removeItem("google-started"); } catch {}
+      history.replaceState({gigasub:true},"","/#buy");
     }catch{return fail("failed")}
   }
   try {
-    const r = await fetch("/api/config");
-    if (!r.ok) throw new Error("Could not load site settings.");
-    cfg = await r.json();
+    const configController = new AbortController();
+    const configTimeout = setTimeout(() => configController.abort(), 15000);
+    try {
+      const r = await fetch("/api/config", {signal:configController.signal});
+      if (!r.ok) throw new Error("Could not load site settings.");
+      cfg = await r.json();
+    } finally { clearTimeout(configTimeout); }
     if(google||oauthError||query.has("code")){
       history.replaceState(null,"","/");
       sb=supabase.createClient(cfg.url,cfg.anon,{auth:{flowType:"pkce",detectSessionInUrl:false}});
+      if (google === "start" || oauthError || google !== "return" || !query.has("code")) {
+        await googleFlow();
+        return;
+      }
+      const wait = setTimeout(() => pendingAccount(
+        "Sign-in is taking longer than expected. You can try again.",
+        () => location.replace("/?signin=redirect#login")), 15000);
       await googleFlow();
-      return;
+      clearTimeout(wait);
+      if (!callbackSession) return;
+      pendingAccount("Loading your account…");
+    } else {
+      sb = supabase.createClient(cfg.url, cfg.anon);
     }
-    sb = supabase.createClient(cfg.url, cfg.anon);
     // A browser Back from Google's consent page may restore this page from cache.
     const interrupted=()=>{
       try{
-        if(!sessionStorage.getItem("google-started"))return;
+        if(google || !sessionStorage.getItem("google-started"))return;
         sessionStorage.removeItem("google-started");
       }catch{return}
       if(!query.has("signin") && location.hash!=="#buy" && !S.user){
@@ -70,7 +108,7 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
       history.replaceState(null,"","/#login");
     }
   } catch (e) {
-    document.body.classList.remove("auth-loading");
+    pendingError(() => location.reload());
     // Do not fall through to the static storefront's demo sign-in or payments.
     document.addEventListener("click",event=>{
       if(!event.target.closest("[data-act]"))return;
@@ -111,8 +149,8 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
   });
   window.addEventListener("appinstalled", () => { installPrompt = null; toast("GIGASUB was installed."); });
   let token = null, busy = false;
-  const api = async (p, b) => {
-    const r = await fetch("/api/" + p, { method: b ? "POST" : "GET",
+  const api = async (p, b, signal) => {
+    const r = await fetch("/api/" + p, { method: b ? "POST" : "GET", signal,
       headers: { "Content-Type": "application/json", ...(token ? { Authorization: "Bearer " + token } : {}) }, body: b ? JSON.stringify(b) : undefined });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { const e = new Error(j.error || "Something went wrong. Please try again."); e.code = j.code; throw e; }
@@ -120,12 +158,27 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
   };
   const load = async () => {
     const requestToken = token;
-    try { const j = await api("state"); if (requestToken !== token) return; presence(j.chat); S.koraWebhook = j.koraWebhook; S.koraIssue = j.koraIssue; S.user = j.user; S.ahmad = j.ahmad; S.ahmadProvider = j.ahmadProvider; S.orders = j.orders; S.users = j.users; S.funds = j.funds; S.sched = j.sched || []; S.opay = j.opay || null; S.vtuAdmin = j.vtuAdmin || null; S.korapay = j.korapay || null; S.rm = j.rm !== false;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15000);
+    try { const j = await api("state", undefined, controller.signal); if (requestToken !== token) return;
+      if (requestToken && !j.user) throw new Error("Account profile unavailable");
+      presence(j.chat); S.koraWebhook = j.koraWebhook; S.koraIssue = j.koraIssue; S.user = j.user; S.ahmad = j.ahmad; S.ahmadProvider = j.ahmadProvider; S.orders = j.orders; S.users = j.users; S.funds = j.funds; S.sched = j.sched || []; S.opay = j.opay || null; S.vtuAdmin = j.vtuAdmin || null; S.korapay = j.korapay || null; S.rm = j.rm !== false;
       const selected = S.plans[V.net]?.[V.pi]?.[0], selectedCode = S.plans[V.net]?.[V.pi]?.[5];
       S.plans = Object.assign({}, S.plans, j.plans);
       if (j.cfg?.vtuCatalogue && V.svc === "data") V.pi = Math.max(0,S.plans[V.net].findIndex(p=>selectedCode ? p[5]===selectedCode : p[0]===selected)); S.notices = j.notices; S.cfg = Object.assign({}, S.cfg, j.cfg); }
-    catch (e) { if (requestToken === token) { say("Could not refresh your account. Check your connection and try again."); toast("Could not refresh your account. Check your connection and try again."); } }
-    document.body.classList.remove("auth-loading");
+    catch (e) { if (requestToken === token) {
+      if (requestToken && document.body.classList.contains("account-pending")) pendingError(() => { pendingAccount("Loading your account…"); void load(); }, signOutFromPending);
+      else {
+        say("Could not refresh your account. Check your connection and try again.");
+        toast("Could not refresh your account. Check your connection and try again.");
+        render();
+        watchInbox();
+      }
+    }
+      return;
+    } finally { clearTimeout(timeout); }
+    if (requestToken !== token) return;
+    document.body.classList.remove("auth-loading", "account-pending");
     render();
     watchInbox();
   };
@@ -768,8 +821,11 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
         (!document.activeElement || !["INPUT","TEXTAREA","SELECT"].includes(document.activeElement.tagName)) &&
         (S.cfg.vtuCatalogue && ["buy","data","wallet","activity"].includes(V.r))) void load();
   }, 60000);
-  sb.auth.onAuthStateChange((ev, s) => { const nextToken = s ? s.access_token : null;
-    if(ev==="SIGNED_IN" && token===nextToken && S.user)return;
+  let pendingToken = null, sessionEvents = 0;
+  const handleSession = (ev, s) => { const nextToken = s ? s.access_token : null;
+    sessionEvents++;
+    if (ev === "INITIAL_SESSION" && !s && callbackSession) return;
+    if (["SIGNED_IN", "INITIAL_SESSION"].includes(ev) && nextToken && token === nextToken && (S.user || pendingToken === nextToken)) return;
     if (token !== nextToken && ev!=="TOKEN_REFRESHED") {
       stopInbox();
       S.user=null;S.users=[];S.funds=[];S.orders=[];S.sched=[];S.vtuAdmin=null;
@@ -783,9 +839,17 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
       if(ev==="SIGNED_OUT")render();
     }
     token = nextToken; if (ev === "PASSWORD_RECOVERY") newPw();
+    if (nextToken && !S.user) {
+      pendingToken = nextToken;
+      pendingAccount("Loading your account…");
+    } else if (!nextToken) {
+      document.body.classList.remove("auth-loading", "account-pending");
+      render();
+    }
     setTimeout(async () => {
       if(nextToken!==token)return;
       await load();
+      if (pendingToken === nextToken) pendingToken = null;
       if(nextToken!==token)return;
       const params = new URLSearchParams(location.search);
       if (s && (params.has("korapay") || /^GK[a-f0-9]{32}$/.test(params.get("reference")))) {
@@ -799,5 +863,23 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
         try { const r = await api("topup", { reference: ref }); toast(r.ok ? "Payment received. Your wallet has been updated." : "We could not confirm that payment yet. If you were charged, contact support."); } catch (e) {}
         history.replaceState(null, "", location.pathname); await load(); go("wallet");
       }
-    }, 0); });
+    }, 0);
+  };
+  const observed = sessionEvents;
+  sb.auth.onAuthStateChange(handleSession);
+  if (callbackSession) handleSession("SIGNED_IN", callbackSession);
+  else {
+    const timer = setTimeout(() => {
+      if (sessionEvents === observed) pendingAccount("Session restore is taking longer than expected.", () => location.reload());
+    }, 15000);
+    sb.auth.getSession().then(({data, error}) => {
+      clearTimeout(timer);
+      if (sessionEvents !== observed) return;
+      if (error) return pendingError(() => location.reload());
+      handleSession("INITIAL_SESSION", data.session);
+    }).catch(() => {
+      clearTimeout(timer);
+      if (sessionEvents === observed) pendingError(() => location.reload());
+    });
+  }
 })();
