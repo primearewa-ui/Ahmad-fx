@@ -2,11 +2,73 @@
 try { const q = new URLSearchParams(location.search).get("ref"); if (q) localStorage.setItem("gigaly-ref", q.slice(0, 12)); } catch (e) {}
 (async () => {
   let cfg, sb;
+  const query=new URLSearchParams(location.search);
+  const google=query.get("google");
+  const fragment=new URLSearchParams(location.hash.slice(1));
+  const oauthError=query.get("error") || fragment.get("error");
+  const site="https://ahmad-fx-seven.vercel.app";
+  // Use the same Supabase storage key, with PKCE only on the Google round trip.
+  // Keep email verification and recovery links on their original flow.
+  async function googleFlow(){
+    const origin=location.origin;
+    const fail=reason=>location.replace("/?signin="+reason+"#login");
+    try {
+      if(oauthError)return fail(oauthError==="access_denied"?"cancelled":"failed");
+      if(google==="start"){
+        const settings=await fetch(cfg.url+"/auth/v1/settings",{headers:{apikey:cfg.anon}});
+        if(!settings.ok) return fail("failed");
+        if(!(await settings.json()).external?.google)return fail("disabled");
+        if(origin!==site)return fail("domain");
+        const {data,error}=await sb.auth.signInWithOAuth({
+          provider:"google",options:{redirectTo:site+"/?google=return",skipBrowserRedirect:true}
+        });
+        if(error||!data.url||new URL(data.url).origin!==new URL(cfg.url).origin)return fail("failed");
+        location.replace(data.url);
+        return;
+      }
+      const code=query.get("code");
+      if(origin!==site||google!=="return"||!code)return fail("redirect");
+      const {data,error}=await sb.auth.exchangeCodeForSession(code);
+      if(error||!data.session)return fail("redirect");
+      location.replace("/#buy");
+    }catch{return fail("failed")}
+  }
   try {
     const r = await fetch("/api/config");
     if (!r.ok) throw new Error("Could not load site settings.");
     cfg = await r.json();
+    if(google||oauthError||query.has("code")){
+      history.replaceState(null,"","/");
+      sb=supabase.createClient(cfg.url,cfg.anon,{auth:{flowType:"pkce",detectSessionInUrl:false}});
+      await googleFlow();
+      return;
+    }
     sb = supabase.createClient(cfg.url, cfg.anon);
+    // A browser Back from Google's consent page may restore this page from cache.
+    const interrupted=()=>{
+      try{
+        if(!sessionStorage.getItem("google-started"))return;
+        sessionStorage.removeItem("google-started");
+      }catch{return}
+      if(!query.has("signin") && location.hash!=="#buy" && !S.user){
+        say("Google sign-in was interrupted. Try again or use email.");
+        render();
+      }
+    };
+    window.addEventListener("pageshow",interrupted);
+    interrupted();
+    if(query.has("signin")){
+      const reasons={
+        cancelled:"Google sign-in was cancelled. Try again or use email.",
+        disabled:"Google sign-in is not enabled yet. Please use email.",
+        domain:"Open GIGASUB on its production website to continue with Google.",
+        redirect:"Google sign-in could not finish. Try again in the same browser.",
+        failed:"Google sign-in failed. Please try again or use email."
+      };
+      const key=query.get("signin");
+      say(Object.hasOwn(reasons,key)?reasons[key]:reasons.failed);
+      history.replaceState(null,"","/#login");
+    }
   } catch (e) {
     document.body.classList.remove("auth-loading");
     // Do not fall through to the static storefront's demo sign-in or payments.
@@ -339,6 +401,10 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
       } catch (e) { toast(e.message); }
     },
     async opayRefresh() { await load(); },
+    google() {
+      try{sessionStorage.setItem("google-started","1")}catch{return fail({message:"Allow browser storage to continue with Google."})}
+      location.assign("/?google=start");
+    },
     async auth() {
       const em = g("em").toLowerCase(), pw = $("pw").value, nm = g("nm");
       if (!/^\S+@\S+\.\S+$/.test(em)) return fail({ message: "Enter a valid email address." });
@@ -372,6 +438,19 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
     async post() { const t = g("nt"), m = g("nm2"); if (!t || !m) return fail({ message: "Add a title and a message." });
       await api("admin", { action: "post", t, m }); say("Announcement posted. Users see it in their phone.", 1); await load(); },
     async delnote(v) { await api("admin", { action: "delnote", id: +v }); say(""); await load(); },
+    async availability(){
+      if(!availability||S.user?.role!=="admin"||saving)return;
+      saving=true;
+      displayAvailability();
+      try {
+        const result=await api("me",{action:"support",op:"availability",online:!availability.online,revision:availability.revision});
+        presence(result);
+        toast("Support is "+statusText());
+      } catch(error){
+        toast(error.message);
+        presence(await api("me",{action:"support",op:"summary"}));
+      } finally { saving=false;displayAvailability(); }
+    },
     async deskNotify() {
       if(S.user?.role!=="admin")return;
       await Notification.requestPermission();
@@ -537,7 +616,7 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
   const s1 = SCR.wal; SCR.wal = c => !S.user ? s1(c) : S.cfg.paystack ? s1(c) + (V.ts ? "" : korapayCard("phone-") + opayCard("phone-") + dvaCard()) :
     `<h3>Wallet</h3><p>Balance: ${balanceText(me().balance)}</p>` + korapayCard("phone-") + opayCard("phone-");
   const desk = $("desk");
-  let controller, presenceTimer, opening = 0;
+  let controller, opening = 0;
   let unreadCount=0, staffChannel, fallback;
   function stopInbox() {
     clearInterval(fallback);
@@ -579,22 +658,64 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
   document.addEventListener("visibilitychange",watchInbox);
   window.addEventListener("pagehide",stopInbox);
   window.addEventListener("pageshow",watchInbox);
+  let availability, statusChannel, retryStatus, saving=false;
+  const statusText=()=>availability?(availability.online?"Online":"Offline"):"Status unavailable";
+  const availabilityButton=()=>`<button class="pill glass" role="switch" aria-label="Team support availability"
+        aria-checked="${!!availability?.online}" data-act="availability" ${!availability||saving?"disabled":""}>Support · ${statusText()}</button>`;
+  function displayAvailability(data){
+    if(Number.isSafeInteger(data?.revision) && data.revision>=(availability?.revision||0)){
+      availability={online:data.online,revision:data.revision};
+    }
+    if($("availability"))$("availability").textContent=statusText();
+    for(const button of document.querySelectorAll('[data-act="availability"]')){
+      button.disabled=saving||!availability;
+      button.setAttribute("aria-checked",String(!!availability?.online));
+      button.textContent="Support · "+statusText();
+    }
+    const live=document.querySelector(".live");
+    live.classList.toggle("online",!!availability?.online);
+    live.title="LIVE CHAT · "+statusText()+(unreadCount?" · New messages":"");
+    live.setAttribute("aria-label",live.title);
+  }
+  function stopStatus(){
+    clearInterval(retryStatus);
+    const old=statusChannel;
+    statusChannel=null;
+    if(old)void sb.removeChannel(old);
+  }
+  function watchStatus(){
+    if(document.hidden)return stopStatus();
+    if(statusChannel)return;
+    // The floating support indicator is visible even with the chat closed.
+    const channel=sb.channel("support-availability");
+    statusChannel=channel;
+    const sync=async()=>{
+      const {data}=await sb.from("support_availability").select("online,revision").single();
+      if(channel===statusChannel)displayAvailability(data);
+    };
+    channel.on("postgres_changes",{event:"UPDATE",schema:"public",table:"support_availability"},
+      event=>displayAvailability(event.new)).subscribe(state=>{
+        if(channel!==statusChannel)return;
+        clearInterval(retryStatus);
+        if(state==="SUBSCRIBED")void sync();
+        else retryStatus=setInterval(sync,30000);
+      });
+  }
+  document.addEventListener("visibilitychange",watchStatus);
+  window.addEventListener("pagehide",stopStatus);
+  window.addEventListener("pageshow",watchStatus);
+  watchStatus();
   const presence = summary => {
-    clearTimeout(presenceTimer);
     unreadCount=summary?.count??(summary?.unread?1:0);
     if($("support-count"))$("support-count").textContent=unreadCount;
-    const online = !!summary?.online;
-    const live = document.querySelector(".live");
-    live.title = "LIVE CHAT · " + (online ? "Online" : "Offline") + (summary?.unread ? " · New messages" : "");
-    live.setAttribute("aria-label", live.title);
-    live.classList.toggle("online",online);
+    displayAvailability(summary);
     $("unread").hidden = !summary?.unread;
-    if (online) presenceTimer = setTimeout(()=>presence({unread:unreadCount>0,count:unreadCount}),Math.min(45,summary.ttl??45)*1000);
   };
   const stopDesk = () => {
     opening++;
     controller?.stop();
     $("desk-alert").textContent="";
+    $("refund-contact").replaceChildren();
     controller = null;
     $("desk-body").replaceChildren();
   };
@@ -606,7 +727,8 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
     const current = opening;
     desk.dataset.mode=mode;
     $("desk-title").textContent = mode==="chat" ? (S.user?.role==="admin"?"Support inbox":"Live chat") : "Refund Centre";
-    desk.querySelector('[data-desk="refund"]').style.display = mode==="refund" ? "none" : "";
+    $("refund-contact").innerHTML=mode==="refund"
+      ? `<a class="pill glass" href="${SUPPORT_URL}">WhatsApp support</a>` : "";
     if (!desk.open) desk.showModal();
     $("desk-status").textContent = "Loading…";
     if (!S.user || !token) {
@@ -616,14 +738,15 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
     try {
       watchInbox();
       const {openDesk} = await import("/care.js");
-      if (current===opening && desk.open) controller = openDesk({mode,api,sb,presence,load});
-    } catch { $("desk-status").textContent = "Support could not load. Reopen or use WhatsApp."; }
+      if (current===opening && desk.open) controller = openDesk({mode,api,sb,presence,load,availabilityButton});
+    } catch { $("desk-status").textContent = "Support could not load. Please reopen and retry."; }
   });
   const adminWithPayments = PAGES.admin;
   PAGES.admin = () => {
     const html = adminWithPayments();
     if (S.user?.role !== "admin") return html;
     const actions = `<div class="row"><button class="pill glass" data-desk="refund">Manage refunds</button>
+      ${availabilityButton()}
       <button class="pill acc" data-desk="chat">Support inbox · <span id="support-count" aria-live="polite">${unreadCount}</span> unread</button>
       ${V.pushKey&&V.pushSupported&&!V.pushDevice?'<button class="pill glass" data-act="pushOn">Enable notifications</button>':
         !V.pushKey&&window.Notification?.permission==="default"?'<button class="pill glass" data-act="deskNotify">Enable browser alerts</button>':""}</div>`;

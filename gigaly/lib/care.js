@@ -31,7 +31,13 @@ export async function care(db,user,b,res) {
   if (user.suspended) return fail("Account unavailable.",403);
   try {
     if (b.action==="support") {
-      if (b.op==="summary") return res.json(await read(db.rpc("chat_summary",{uid:user.id})));
+      if (b.op==="availability") {
+        if (user.role!=="admin") return fail("Admins only.",403);
+        if (typeof b.online!=="boolean" || !Number.isSafeInteger(b.revision)) return fail("Refresh the support status.");
+        const {data,error}=await db.rpc("set_support_availability",{uid:user.id,desired:b.online,expected:b.revision});
+        return error?fail("Could not save availability. Refresh and retry."):res.json(data);
+      }
+      if (b.op==="summary" || b.op==="online" || b.op==="offline") return res.json(await read(db.rpc("chat_summary",{uid:user.id})));
       if (b.op==="older") {
         const messages=await read(db.rpc("support_history",{uid:user.id,peer:b.peer||null,before_id:b.before}));
         return res.json({messages});
