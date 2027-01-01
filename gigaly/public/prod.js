@@ -153,7 +153,7 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
     const r = await fetch("/api/" + p, { method: b ? "POST" : "GET", signal,
       headers: { "Content-Type": "application/json", ...(token ? { Authorization: "Bearer " + token } : {}) }, body: b ? JSON.stringify(b) : undefined });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) { const e = new Error(j.error || "Something went wrong. Please try again."); e.code = j.code; throw e; }
+    if (!r.ok) { const e = new Error(j.error || "Something went wrong. Please try again."); e.status = r.status; e.code = j.code; throw e; }
     return j;
   };
   const load = async () => {
@@ -162,7 +162,7 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
     const timeout = setTimeout(() => controller.abort(), 15000);
     try { const j = await api("state", undefined, controller.signal); if (requestToken !== token) return;
       if (requestToken && !j.user) throw new Error("Account profile unavailable");
-      presence(j.chat); S.koraWebhook = j.koraWebhook; S.koraIssue = j.koraIssue; S.user = j.user; S.ahmad = j.ahmad; S.ahmadProvider = j.ahmadProvider; S.orders = j.orders; S.users = j.users; S.funds = j.funds; S.sched = j.sched || []; S.opay = j.opay || null; S.vtuAdmin = j.vtuAdmin || null; S.korapay = j.korapay || null; S.rm = j.rm !== false;
+      presence(j.chat); S.koraWebhook = j.koraWebhook; S.koraIssue = j.koraIssue; S.user = j.user; if(S.user)S.user.agent=!!j.chat?.agent; S.ahmad = j.ahmad; S.ahmadProvider = j.ahmadProvider; S.orders = j.orders; S.users = j.users; S.funds = j.funds; S.sched = j.sched || []; S.opay = j.opay || null; S.vtuAdmin = j.vtuAdmin || null; S.korapay = j.korapay || null; S.rm = j.rm !== false;
       const selected = S.plans[V.net]?.[V.pi]?.[0], selectedCode = S.plans[V.net]?.[V.pi]?.[5];
       S.plans = Object.assign({}, S.plans, j.plans);
       if (j.cfg?.vtuCatalogue && V.svc === "data") V.pi = Math.max(0,S.plans[V.net].findIndex(p=>selectedCode ? p[5]===selectedCode : p[0]===selected)); S.notices = j.notices; S.cfg = Object.assign({}, S.cfg, j.cfg); }
@@ -678,17 +678,16 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
     if(old)void sb.removeChannel(old);
   }
   function watchInbox() {
-    const viewing=V.r==="admin" || (desk.open && desk.dataset.mode==="chat");
+    const viewing=V.r==="admin";
     if(!viewing || document.hidden || !token || S.user?.role!=="admin")return stopInbox();
     if(staffChannel)return;
     const channel=sb.channel("staff-inbox");
     staffChannel=channel;
     const sync=async()=>{
       if(channel!==staffChannel)return;
-      if(controller?.refresh)return controller.refresh();
       try {
         const result=await api("me",{action:"support",op:"summary"});
-        if(channel===staffChannel&&!controller?.refresh)presence(result);
+        if(channel===staffChannel)presence(result);
       }catch{ /* Retry on the next event. */ }
     };
     channel.on("postgres_changes",{event:"INSERT",schema:"public",table:"support_messages"},({new:msg})=>{
@@ -747,7 +746,7 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
       if(channel===statusChannel)displayAvailability(data);
     };
     channel.on("postgres_changes",{event:"UPDATE",schema:"public",table:"support_availability"},
-      event=>displayAvailability(event.new)).subscribe(state=>{
+      event=>{displayAvailability(event.new);void supportPage?.refresh()}).subscribe(state=>{
         if(channel!==statusChannel)return;
         clearInterval(retryStatus);
         if(state==="SUBSCRIBED")void sync();
@@ -764,6 +763,52 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
     displayAvailability(summary);
     $("unread").hidden = !summary?.unread;
   };
+  function upload(payload,progress){
+    return new Promise((resolve,reject)=>{
+      const xhr=new XMLHttpRequest();
+      xhr.open("POST","/api/me");
+      xhr.setRequestHeader("Authorization","Bearer "+token);
+      xhr.setRequestHeader("Content-Type","application/json");
+      xhr.responseType="json";
+      xhr.timeout=30000;
+      xhr.upload.onprogress=e=>{if(e.lengthComputable)progress.value=e.loaded/e.total};
+      xhr.onerror=xhr.ontimeout=()=>reject(Error("Upload interrupted. Check your conversation before retrying."));
+      xhr.onload=()=>{
+        if(xhr.status===200&&xhr.response)return resolve(xhr.response);
+        reject(Object.assign(Error(xhr.response?.error||"Upload failed. Please retry."),{status:xhr.status}));
+      };
+      xhr.send(JSON.stringify(payload));
+    });
+  }
+  let supportPage, mounted, mountedUser, mountedRoute;
+  function stopSupport(){
+    supportPage?.stop();
+    supportPage=null;
+    mounted=null;
+  }
+  window.syncSupport=async()=>{
+    const root=$("support-page");
+    if(!root || !token || !S.user) return stopSupport();
+    if(root===mounted && mountedUser===S.user.email && mountedRoute===V.r){
+      supportPage?.navigate();
+      return;
+    }
+    stopSupport();
+    mounted=root;
+    mountedUser=S.user.email;
+    mountedRoute=V.r;
+    const route=V.r;
+    try {
+      const {openSupport}=await import("/support.js");
+      if(root!==mounted || route!==V.r || !token)return;
+      supportPage=openSupport({root,api,sb,presence,availabilityButton,route,upload});
+    }catch{
+      if(root===mounted){
+        root.innerHTML='<button class="pill glass">Retry loading support</button>';
+        root.firstChild.onclick=()=>{stopSupport();window.syncSupport()};
+      }
+    }
+  };
   const stopDesk = () => {
     opening++;
     controller?.stop();
@@ -776,10 +821,14 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
   document.addEventListener("click",async e=>{
     const mode = e.target.closest("[data-desk]")?.dataset.desk;
     if (!mode) return;
+    if (mode==="chat") {
+      location.hash=S.user?.role==="admin"?"inbox":"support";
+      return;
+    }
     stopDesk();
     const current = opening;
     desk.dataset.mode=mode;
-    $("desk-title").textContent = mode==="chat" ? (S.user?.role==="admin"?"Support inbox":"Live chat") : "Refund Centre";
+    $("desk-title").textContent = "Refund Centre";
     $("refund-contact").innerHTML=mode==="refund"
       ? `<a class="pill glass" href="${SUPPORT_URL}">WhatsApp support</a>` : "";
     if (!desk.open) desk.showModal();
@@ -791,7 +840,7 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
     try {
       watchInbox();
       const {openDesk} = await import("/care.js");
-      if (current===opening && desk.open) controller = openDesk({mode,api,sb,presence,load,availabilityButton});
+      if (current===opening && desk.open) controller = openDesk({api,load});
     } catch { $("desk-status").textContent = "Support could not load. Please reopen and retry."; }
   });
   const adminWithPayments = PAGES.admin;
@@ -827,7 +876,7 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
     if (ev === "INITIAL_SESSION" && !s && callbackSession) return;
     if (["SIGNED_IN", "INITIAL_SESSION"].includes(ev) && nextToken && token === nextToken && (S.user || pendingToken === nextToken)) return;
     if (token !== nextToken && ev!=="TOKEN_REFRESHED") {
-      stopInbox();
+      stopInbox(); stopSupport();
       S.user=null;S.users=[];S.funds=[];S.orders=[];S.sched=[];S.vtuAdmin=null;
       V.pn=null;V.ph="";V.open="";V.cf=null;V.done=null;
       if(ev==="SIGNED_OUT"){
