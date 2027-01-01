@@ -50,7 +50,7 @@ export async function support(db,user,b,res) {
   }
   const {data,error} = await run(args);
   // Only discard files known to be unreferenced. A network timeout can follow a successful commit.
-  if (args.image && (data?.duplicate || ["P0001","40P01","40001"].includes(error?.code) || error?.code?.startsWith("23"))) {
+  if (args.image && (data?.duplicate || ["P0001","40P01","40001"].includes(error?.code) || error?.code?.startsWith("23") || error?.code?.startsWith("22"))) {
     try {
       const removed = await db.storage.from(bucket).remove([args.image]);
       if (removed.error) console.warn("Support image cleanup failed", {image:args.image});

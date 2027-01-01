@@ -63,6 +63,18 @@ test("private support: welcome, role boundaries, assignment, retries, history, s
     assert.equal(chat.joined,"Agent 1");
     assert.equal(chat.messages.at(-1).avatar,"face.jpg");
     assert.equal(chat.messages.at(-1).photo,"response.jpg");
+    const agentVersion=await q("select revision v from support_agents where user_id=$1",agent);
+    await staff(owner,"assign",{member:agent,revision:chat.version});
+    const sameAssignment=await act(customer,"read");
+    assert.equal(sameAssignment.version,chat.version);
+    assert.equal(sameAssignment.joined,"Agent 1");
+    assert.equal(sameAssignment.avatar,"face.jpg");
+    assert.equal(await q("select revision v from support_agents where user_id=$1",agent),agentVersion);
+    await assert.rejects(staff(owner,"assign",{member:agent,revision:chat.version-1}));
+    await q("update profiles set suspended=true where id=$1",agent);
+    await assert.rejects(staff(agent,"read"));
+    await assert.rejects(staff(agent,"send",{content:"suspended",request:agent,revision:chat.version}));
+    await q("update profiles set suspended=false where id=$1",agent);
     assert.equal((await staff(agent,"older",{before:chat.messages.at(-1).id})).messages.length,2);
     assert.equal((await act(agent,"read",{desk:true,filter:"active"})).threads.length,1);
     const closed=await staff(agent,"close",{revision:chat.version});
@@ -123,7 +135,7 @@ test("support API takes identity from session and ignores client-provided file p
 
 test("support upload distinguishes transient failures from lost authorization",async()=>{
   const response=()=>({status(n){this.code=n;return this},json(x){return x}});
-  for(const [message,expected] of [["Not assigned",403],["Stale agent",409],["Upload limit",429],["statement timeout",503]]){
+  for(const [message,expected] of [["Not assigned",403],["Admin only",403],["Stale agent",409],["Assignment changed; refresh first",409],["Upload limit",429],["statement timeout",503]]){
     const res=response();
     const db={rpc:async()=>({error:{message}})};
     await support(db,{id:"user",role:"user"},{op:"avatar",photo:"photo"},res);
@@ -135,7 +147,7 @@ test("failed image sends clean up only after a confirmed transaction rollback",a
   const bytes=await sharp({create:{width:16,height:16,channels:3,background:"red"}}).png().toBuffer();
   const photo="data:image/png;base64,"+bytes.toString("base64");
   const request="66666666-6666-4666-8666-666666666666";
-  for (const [code,shouldRemove] of [["40P01",true],["40001",true],["P0001",true],["NETWORK",false]]){
+  for (const [code,shouldRemove] of [["40P01",true],["40001",true],["P0001",true],["22P02",true],["NETWORK",false]]){
     const removed=[];
     const db={
       rpc:async(_,params)=>params.args.op==="upload"?{data:{ok:true}}:{error:{code}},
@@ -145,4 +157,28 @@ test("failed image sends clean up only after a confirmed transaction rollback",a
     await support(db,{id:"user",role:"user"},{op:"send",desk:false,request,content:"Hi",photo},res);
     assert.equal(removed.length,shouldRemove?1:0,code);
   }
+});
+
+test("failed image removal is logged without deleting unrelated files",async t=>{
+  const bytes=await sharp({create:{width:16,height:16,channels:3,background:"red"}}).png().toBuffer();
+  const photo="data:image/png;base64,"+bytes.toString("base64");
+  const request="66666666-6666-4666-8666-666666666666";
+  const warnings=[];
+  t.mock.method(console,"warn",(...args)=>warnings.push(args));
+  for (const mode of ["returned-error","thrown-error"]) {
+    let uploaded;
+    const removed=[];
+    const db={
+      rpc:async(_,params)=>params.args.op==="upload"?{data:{ok:true}}:{error:{code:"22P02"}},
+      storage:{from:()=>({
+        upload:async path=>{uploaded=path;return {}},
+        remove:async paths=>{removed.push(...paths);if(mode==="thrown-error")throw Error("fixture");return {error:{message:"fixture"}}}
+      })}
+    };
+    const res={status(n){this.code=n;return this},json(x){return x}};
+    await support(db,{id:"user",role:"user"},{op:"send",desk:false,request,content:"Hi",photo},res);
+    assert.deepEqual(removed,[uploaded]);
+    assert.equal(res.code,409);
+  }
+  assert.equal(warnings.length,2);
 });

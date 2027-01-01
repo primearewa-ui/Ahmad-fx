@@ -99,6 +99,12 @@ begin
  if op='upload' then return jsonb_build_object('ok',true); end if;
  if op='assign' then
    if not manager or expected is distinct from thread.revision or thread.closed then raise exception 'Cannot assign'; end if;
+   -- Re-selecting the existing agent must not erase their joined identity or invalidate their profile.
+   if member is not distinct from thread.assigned_to then
+     insert into admin_log(admin_id,action,detail)
+       values(uid,'chat:assign',jsonb_build_object('user',target,'agent',member,'unchanged',true));
+     return jsonb_build_object('ok',true);
+   end if;
    if member is not null then
      perform 1 from support_agents a join profiles p on p.id=a.user_id where a.user_id=member
        and a.available and a.enabled and not p.suspended for share;
