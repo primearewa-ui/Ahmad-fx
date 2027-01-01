@@ -1,55 +1,11 @@
-// Loaded only when a support panel is opened. Keep drafts across incoming messages.
-export function openDesk({mode,api,sb,presence,load,availabilityButton}) {
-  const root = $("desk-body"), status = $("desk-status"), staff = S.user.role==="admin";
-  const chat = mode==="chat";
-  let stopped=false, peer=null, channel, fallback, fetching=false, queued=false, page=0;
-  const call = (op,args={})=>api("me",{action:chat?"support":"refund",op,...args});
-  const date = t=>new Date(t).toLocaleString();
-  const button = (op,label)=>`<button class="pill glass" type="button" data-op="${op}">${label}</button>`;
-  const message = text=>{ if (!stopped) status.textContent=text; };
-  let customer="", messages=[], more=false;
-  function paintLog(prepend=false) {
-    const log=$("desk-log"), height=log.scrollHeight, top=log.scrollTop;
-    const bottom=height-log.clientHeight-top<32;
-    log.innerHTML=(more?button("older","Earlier messages"):"")+(
-      messages.map(m=>`<p class="${m.staff===staff?"mine":""}">${esc(m.body)}<small>${date(m.created_at)}</small></p>`).join("")||"<p>How can we help?</p>");
-    if(prepend) log.scrollTop=top+log.scrollHeight-height;
-    else if(bottom) log.scrollTop=log.scrollHeight;
-  }
-  function showChat(data) {
-    if (!$("desk-state")) {
-      root.innerHTML=`${staff?'<div class="row" id="staff-controls"></div>':""}
-        <div id="desk-state" class="sub"></div><div id="inbox"></div>
-        <div id="thread"><div role="log" aria-label="Messages" id="desk-log"></div>
-        <form id="desk-compose"><textarea id="desk-text" aria-label="Message" placeholder="Write a message…" rows="1" required maxlength="1200"></textarea>
-        <button class="pill acc">Send</button></form></div>`;
-    }
-    const inbox=staff&&!peer;
-    $("thread").hidden=inbox;
-    if(staff){
-      $("staff-controls").innerHTML=inbox?availabilityButton():
-        button("back","← Inbox")+button(data.closed?"reopen":"close",data.closed?"Reopen":"Resolve");
-      const threads=data.threads||[];
-      $("inbox").innerHTML=inbox?(threads.map(t=>`<button class="conversation glass" data-op="open" data-peer="${esc(t.user_id)}">
-        <b>${esc(t.email)}</b><small>${date(t.updated_at)} · ${t.closed?"Resolved":"Open"}${t.pending?" · "+t.pending+" unread":""}</small></button>`).join("")||"<p>No conversations here.</p>")+
-        `<div class="row">${page?button("prev","Previous"):""}${threads.length===25?button("next","Next"):""}</div>`:"";
-    }
-    const label=$("desk-state");
-    label.replaceChildren();
-    if(!staff || inbox){
-      const availability=document.createElement("span");
-      availability.id="availability";
-      label.append(availability);
-      presence(data);
-    }else {label.textContent=customer;presence(data)}
-    if(inbox)label.append(" · "+data.count+" unread");
-    else if(data.closed)label.append(" · Resolved");
-    if(inbox)return;
-    const latest=data.messages||[];
-    if(!messages.length)more=latest.length===60;
-    messages=[...new Map([...messages,...latest].map(m=>[m.id,m])).values()];
-    paintLog();
-  }
+// Refund Centre dialog. Live support is loaded separately.
+export function openDesk({api,load}) {
+  const root=$("desk-body"), status=$("desk-status"), staff=S.user.role==="admin";
+  let stopped=false, fetching=false, queued=false, page=0;
+  const call=(op,args={})=>api("me",{action:"refund",op,...args});
+  const date=t=>new Date(t).toLocaleString();
+  const button=(op,label)=>`<button class="pill glass" type="button" data-op="${op}">${label}</button>`;
+  const message=text=>{if(!stopped)status.textContent=text};
   const showRefunds = ({rows})=>{
     const orders=S.orders.map(o=>[o.id,o.plan,o.amt,o.st]);
     const payments=(S.korapay?.history||[]).map(p=>[p.payment_ref,"KoraPay",p.amount,p.status]);
@@ -80,88 +36,36 @@ export function openDesk({mode,api,sb,presence,load,availabilityButton}) {
   async function refresh() {
     if (stopped || document.hidden) return;
     if (fetching) { queued=true; return; }
-    const target=peer;
     fetching=true;
     try {
-      const data=await call(chat?"read":"list",chat?{peer,page}:{page});
-      if (stopped || target!==peer) return;
+      const data=await call("list",{page});
+      if(stopped)return;
       message("");
-      if (chat) showChat(data); else showRefunds(data);
-    } catch(e) {
+      showRefunds(data);
+    }catch(e){
       message(e.message);
-      if (!stopped && !root.children.length) root.innerHTML=button("refresh","Retry");
-    } finally {
+      if(!stopped&&!root.children.length)root.innerHTML=button("refresh","Retry");
+    }finally{
       fetching=false;
-      if (queued) { queued=false; void refresh(); }
+      if(queued){queued=false;void refresh()}
     }
-  }
-  function disconnect() {
-    clearInterval(fallback);
-    if (channel) { const old=channel; channel=null; void sb.removeChannel(old); }
-  }
-  function connect() {
-    if (document.hidden || stopped) return disconnect();
-    void refresh();
-    if (!chat || staff || channel) return;
-    const current=sb.channel("support-"+Date.now());
-    channel=current;
-    current.on("postgres_changes",{event:"INSERT",schema:"public",table:"support_messages"},refresh)
-      .subscribe(state=>{
-        if (channel!==current) return;
-        clearInterval(fallback);
-        if (state==="SUBSCRIBED") void refresh();
-        else fallback=setInterval(refresh,15000);
-      });
   }
   root.onsubmit=async e=>{
     e.preventDefault();
-    const form=e.target, input=$("desk-text"), value=input.value.trim(), submit=form.querySelector("button");
-    if (submit.disabled || value.length<(chat?1:5)) return message("Please add more detail.");
+    const submit=e.target.querySelector("button"), value=$("desk-text").value.trim();
+    if(submit.disabled||value.length<5)return message("Please add more detail.");
     submit.disabled=true;
-    const target=peer;
     try {
-      if (chat) {
-        const result=await call("send",{peer,content:value});
-        if (!stopped && target===peer) {
-          if (input.value.trim()===value) input.value="";
-          showChat(result);
-          message("");
-          $("desk-log").scrollTop=$("desk-log").scrollHeight;
-        }
-      } else {
-        await call("request",{source:$("source").value,note:value});
-        page=0;
-        await refresh();
-      }
-    } catch(err) { message(err.message); }
-    finally { submit.disabled=false; }
+      await call("request",{source:$("source").value,note:value});
+      page=0;
+      await refresh();
+    }catch(err){message(err.message)}
+    finally{submit.disabled=false}
   };
   root.onclick=async e=>{
     const btn=e.target.closest("[data-op]");
-    if (!btn) return;
+    if(!btn)return;
     const op=btn.dataset.op;
-    if(op==="open"||op==="back"){
-      $("desk-alert").textContent="";
-      peer=btn.dataset.peer||null;
-      customer=btn.querySelector("b")?.textContent||"";
-      messages=[]; more=false;
-      root.replaceChildren();
-      message("Loading…");
-      return refresh();
-    }
-    if(op==="older"){
-      btn.disabled=true;
-      const target=peer;
-      try {
-        const result=await call("older",{peer,before:messages[0].id});
-        if(stopped||target!==peer)return;
-        const previous=result.messages||[];
-        more=previous.length===60;
-        messages=previous.concat(messages);
-        paintLog(true);
-      }catch(err){message(err.message);btn.disabled=false}
-      return;
-    }
     if (op==="next") page++;
     if (op==="prev") page--;
     if (["next","prev","refresh"].includes(op)) return refresh();
@@ -173,29 +77,12 @@ export function openDesk({mode,api,sb,presence,load,availabilityButton}) {
     }
     btn.disabled=true;
     try {
-      if(chat){
-        const target=peer, data=await call(op,{peer});
-        if(!stopped && target===peer)showChat(data);
-        return;
-      }
-      await call(op,{peer,ref,note});
+      await call(op,{ref,note});
       await refresh();
-      if (!chat && !stopped) await load();
+      if (!stopped) await load();
     } catch(err) { message(err.message); }
     finally { btn.disabled=false; }
   };
-  function visible() {
-    if (document.hidden) disconnect();
-    else if (chat) connect();
-  }
-  document.addEventListener("visibilitychange",visible);
-  window.addEventListener("pagehide",disconnect);
-  connect();
-  return {refresh:chat?refresh:null,stop(){
-    stopped=true;
-    document.removeEventListener("visibilitychange",visible);
-    window.removeEventListener("pagehide",disconnect);
-    disconnect();
-    root.onclick=root.onsubmit=null;
-  }};
+  void refresh();
+  return {stop(){stopped=true;root.onclick=root.onsubmit=null}};
 }

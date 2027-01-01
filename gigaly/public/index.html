@@ -95,6 +95,10 @@ input,select{width:100%;padding:13px 15px;border-radius:15px;border:1px solid va
 .msg{font-size:13px;min-height:20px;margin-top:8px;color:var(--bad)}.msg.ok{color:var(--ok)}
 .buy{width:100%;margin-top:6px;padding:15px;border:0;border-radius:18px;font:700 16px inherit;font-family:inherit;color:#fff;cursor:pointer;background:linear-gradient(180deg,rgba(255,255,255,.35),rgba(255,255,255,0) 55%),var(--acc);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 12px 26px -10px var(--acc)}
 .done{text-align:center;padding:16px 6px}.tick{width:58px;height:58px;border-radius:50%;background:var(--ok);color:#fff;display:grid;place-items:center;font-size:28px;margin:0 auto 12px}
+.page-back{display:inline-flex;align-items:center;gap:6px;padding:9px 15px;margin-top:12px;min-height:42px;border:1px solid var(--line);border-radius:999px;color:var(--ink);font:inherit;font-weight:600;cursor:pointer;transition:transform .15s,background .15s}
+.page-back:hover{background:var(--line)}.page-back:active{transform:scale(.96)}
+.in-support :is(.care-bar,.live,.telegram-float,#tabbar){display:none!important}
+#support-page{max-width:780px;margin:auto;padding-top:12px;overflow-wrap:anywhere}
 .page{padding:26px 0 60px}.narrow{max-width:440px;margin:20px auto}
 .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:18px 0}
 .stat{padding:20px;border-radius:22px}.stat b{display:block;font-size:30px;letter-spacing:-.03em}.stat span{color:var(--mute);font-size:14px}
@@ -370,7 +374,29 @@ body.phopen .care-bar,.care-bar .obstructing{visibility:hidden}
 #desk h2{font-size:20px}
 #desk textarea{font:inherit;font-size:16px;width:100%;color:inherit;background:var(--glass);border:1px solid var(--line);border-radius:16px;padding:10px}
 #desk .note{margin-top:10px}
-#desk-log{max-height:32dvh;overflow:auto}
+#desk-log{height:clamp(190px,calc(100dvh - 402px),520px);overflow:auto;overscroll-behavior:contain;padding:4px 2px}
+#support-page .support-shell{border-radius:24px;padding:clamp(12px,3vw,24px);border:1px solid var(--line)}
+#support-page .support-heading,#support-page .agent-line{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#support-page .support-heading{justify-content:space-between;margin-bottom:12px}
+#support-page .agent-line{font-size:14px}
+#support-page .agent-face{width:36px;height:36px;border-radius:50%;object-fit:cover;background:linear-gradient(135deg,#007e77,#1b416b);color:white;display:inline-grid;place-items:center;font-weight:700}
+#support-page .agent-card{padding:14px 0;border-top:1px solid var(--line)}
+#support-page details{padding:10px 0}
+#support-page summary{cursor:pointer;font-weight:600}
+#support-page :is(select,input,textarea){min-width:0;max-width:100%;font-size:16px}
+#support-page textarea{flex:1;width:100%;background:var(--glass);color:inherit;padding:11px;border:1px solid var(--line);border-radius:16px;font-family:inherit}
+#support-page .attachment{max-width:min(100%,300px);max-height:320px;object-fit:contain;border-radius:12px;display:block;margin-top:6px}
+#support-page button[aria-pressed=true]{background:var(--line);color:var(--ink);opacity:1}
+#support-page .clip{cursor:pointer;font-size:21px;margin:0;padding:10px;display:grid;place-items:center;min-width:42px;min-height:44px;border-radius:16px}
+#support-page .clip:focus-within{outline:2px solid currentColor}
+#support-page .clip input{position:absolute;opacity:0;width:1px;height:1px}
+#support-page .sub{margin:6px 0}
+#support-page .conversation{white-space:normal;overflow-wrap:anywhere}
+#support-page #desk-log .agent-face{height:26px;width:26px}
+#support-page #desk-log .agent-line{margin-bottom:4px;font-size:12px}
+#support-page .pill{min-height:42px;padding:9px 14px}
+#support-page progress{width:100%;accent-color:#15b99c}
+#support-page [hidden]{display:none!important}
 #desk-log p{margin:8px 0;background:var(--line);padding:10px;border-radius:15px;white-space:pre-wrap}
 #desk-log p{width:fit-content;max-width:86%;font-size:15px}
 #desk-log .mine{margin-left:auto;background:#139f9333}
@@ -460,7 +486,7 @@ body.phopen .care-bar,.care-bar .obstructing{visibility:hidden}
       <a href="#terms">Terms and privacy</a>
     </nav>
   </div>
-  <div class="foot-brand"><img src="/brand/gigaly-mark.svg" alt="" width="23" height="23">© 2026 GIGASUB</div>
+  <div class="foot-brand"><img src="/brand/gigaly-mark.svg" alt="" width="23" height="23"><span>© <span id="foot-year">2027</span> GigaSub. All rights reserved.</span></div>
 </footer>
 </div>
 <div id="gphone"></div>
@@ -610,7 +636,7 @@ if(V.ts==="pick")return `<h3>Pay ${N(V.ta)} with</h3><div class="tank" style="--
 const rec=S.funds.filter(f=>f.u===u.email).slice(-3).reverse();
 return `<h3>Top up</h3><div class="tank" style="--lvl:${lvl(bal)}%"><small>Balance</small><b>${balanceControl(bal)}</b></div><div class="chips">${[500,1000,2000,5000,10000].map(a=>`<button class="chip" data-act="tamt" data-v="${a}" aria-pressed="${+V.ta===a}">${N(a)}</button>`).join("")}</div><input id="tam" inputmode="numeric" placeholder="Or type an amount" aria-label="Amount" value="${esc(V.ta)}"><div class="pmsg">${esc(V.pm)}</div><button class="pill acc" data-act="tgo">Continue</button>${rec.length?`<p class="sub" style="margin-top:16px">Recent top ups</p>${rec.map(f=>`<div class="note"><b>${N(f.amt)}</b> <small>${f.t} · ${esc(f.m)}</small></div>`).join("")}`:""}`}
 const rcWin=()=>{const el=$("rcbox");if(V.pn){el.innerHTML=pinHtml();return}const o=S.orders.find(x=>x.id===V.rc);if(!o){el.innerHTML="";return}const st=o.st==="failed"?"Failed":o.st==="pending"?"Processing":"Successful";
-el.innerHTML=`<div class="rcw" data-act="rcx"><div class="rcp" role="dialog" aria-label="Receipt"><h3 class="receipt-heading"><img src="/brand/gigaly-mark.svg" alt="" width="32" height="32"> GIGASUB receipt</h3><span class="sub">${esc(o.id)}</span><dl><dt>Service</dt><dd>${esc(o.net)} ${esc(o.plan)}</dd><dt>Number</dt><dd>${esc(o.phone)}</dd><dt>Amount</dt><dd>${N(o.amt)}</dd><dt>Time</dt><dd>${esc(o.t)}</dd><dt>Status</dt><dd>${st}</dd>${o.tok?`<dt>Token or PIN</dt><dd>${esc(o.tok)}</dd>`:""}</dl><div class="row noprint"><button class="pill acc" data-act="rcp">Print</button><a class="pill glass" href="${wa("","GIGASUB receipt "+o.id+": "+o.net+" "+o.plan+" for "+o.phone+", "+N(o.amt)+".")}">Share</a><button class="pill glass" data-act="rcx">Close</button></div></div></div>`};
+el.innerHTML=`<div class="rcw" data-act="rcx"><div class="rcp" role="dialog" aria-label="Receipt"><h3 class="receipt-heading"><img src="/brand/gigaly-mark.svg" alt="" width="32" height="32"> GIGASUB receipt</h3><span class="sub">${esc(o.id)}</span><dl><dt>Service</dt><dd>${esc(o.net)} ${esc(o.plan)}</dd><dt>Number</dt><dd>${esc(o.phone)}</dd><dt>Amount</dt><dd>${N(o.amt)}</dd><dt>Time</dt><dd>${esc(o.t)}</dd><dt>Status</dt><dd>${st}</dd>${o.tok?`<dt>Token or PIN</dt><dd>${esc(o.tok)}</dd>`:""}</dl><div class="row noprint"><button class="pill acc" data-act="rcp">Print</button><a class="pill glass" href="${wa("","GIGASUB receipt "+o.id+": "+o.net+" "+o.plan+" for "+o.phone+", "+N(o.amt)+".")}">Share</a><button class="glass page-back" data-act="rcx">${ico("back",20)} Back</button></div></div></div>`};
 const fh=em=>{const l=S.funds.filter(f=>f.u===em).slice().reverse();return l.length?`<div class="scroll glass"><table><tr><th>Time</th><th>Type</th><th>Amount</th></tr>${l.map(f=>`<tr><td>${esc(f.t)}</td><td>${esc(f.m)}</td><td>${f.amt<0?"-":"+"}${N(Math.abs(f.amt))}</td></tr>`).join("")}</table></div>`:`<div class="card glass sub">No wallet activity yet.</div>`};
 PAGES.about=()=>`<div class="page"><h2>About and contact</h2><div class="card glass" style="margin:12px 0"><p class="sub">GIGASUB lets you buy mobile data, airtime, exam pins, electricity and cable TV from one wallet. Fund once, then pay for anything in seconds.</p></div><div class="card glass" style="margin:12px 0"><h3 style="font-size:17px;margin-bottom:4px">Need help?</h3><p class="sub">Send your order ID and we will check it.</p>${supportLinks()}<div class="row"><a class="pill glass" href="#terms">Terms and privacy</a></div></div></div>`;
 const LV=[["Bronze",0],["Silver",500],["Gold",2000],["Platinum",5000]],lev=p=>LV.reduce((i,l,k)=>p>=l[1]?k:i,0);
@@ -691,6 +717,11 @@ if(a==="svc"){
   if(V.ph==="shop")requestAnimationFrame(()=>$("gphone").querySelector(".tabs [aria-pressed=true]")?.scrollIntoView({block:"nearest",inline:"nearest"}));
 }
 if(a==="goto"){V.svc=v;V.pi=0;say("");scrollTo({top:0,behavior:"smooth"})}
+if(a==="pageBack"){
+  if(history.state?.previous||history.state?.conversation)history.back();
+  else location.replace(S.user?"#buy":"#services");
+  return;
+}
 if(a==="pop")V.open=V.open==="api"?"":"api";
 if(a==="sheet")V.open=V.open==="sheet"?"":"sheet";
 if(a==="theme")$("theme").click();
@@ -872,6 +903,11 @@ el.innerHTML=`<div class="phone" role="dialog" aria-label="GIGASUB phone" data-w
 const tk=el.querySelector(".tank.ok");if(tk&&!tk._a){tk._a=1;requestAnimationFrame(()=>requestAnimationFrame(()=>tk.style.setProperty("--lvl",tk.dataset.to+"%")));const c=el.querySelector(".cnt");if(c){const f=+c.dataset.from,g=+c.dataset.to,t0=performance.now(),run=t1=>{const k=Math.min(1,(t1-t0)/1000);c.textContent=N(Math.round(f+(g-f)*(1-Math.pow(1-k,3))));if(k<1)requestAnimationFrame(run)};requestAnimationFrame(run)}}}
 function processingWin(){const el=$("processing");if(!el)return;el.setAttribute("aria-hidden",V.processing?"false":"true");el.innerHTML=V.processing?`<div class="processing-card"><img class="processing-logo" src="/brand/gigaly-mark.svg" alt="" width="54" height="54"><span>Processing your order</span><small>Please keep GIGASUB open while we confirm it.</small></div>`:""}
 // Seed one return destination for direct entries. Never add entries on Back or refresh.
+$("foot-year").textContent=Math.max(2027,new Date().getFullYear());
+PAGES.support=PAGES.inbox=()=>S.user
+  ? '<section class="page" id="support-page" aria-label="Support">Loading support…</section>'
+  : '<section class="page"><h2>Live support</h2><a class="pill acc" href="#login">Sign in to continue</a></section>';
+const pageBack=()=>'<button type="button" class="glass page-back" data-act="pageBack" aria-label="Back">'+ico("back",20)+' Back</button>';
 let entered=false;
 function route(){
   const hash=location.hash.slice(1);
@@ -882,9 +918,9 @@ function route(){
     if(!entered && !history.state?.gigasub && !history.state?.phone && !/[?&](reference|korapay|code|notification)=/.test(location.search)){
       const fallback=pg==="signup"?"login":["buy","login"].includes(pg)?"services":"buy";
       history.replaceState({gigasub:true},"","#"+fallback);
-      history.pushState({gigasub:true,fromLogin:pg==="signup"},"","#"+pg);
+      history.pushState({gigasub:true,previous:true,fromLogin:pg==="signup"},"","#"+pg);
     }else if(hash!==pg || !history.state){
-      history.replaceState(history.state||{gigasub:true,fromLogin:pg==="signup"&&V.r==="login"},"","#"+pg);
+      history.replaceState(history.state||{gigasub:true,previous:entered&&!!V.r&&V.r!==pg,fromLogin:pg==="signup"&&V.r==="login"},"","#"+pg);
     }
     entered=true;
   }
@@ -909,14 +945,18 @@ if(SM[pg]&&!V.ph){
 const ad=S.user&&S.user.role==="admin",cur=t=>t===pg?'aria-current="page"':"",inApi=API.some(a=>a[0]===pg);
 const L=(h,i,t)=>`<a href="#${h}" ${cur(h)}>${ico(i,18)}<span>${t}</span></a>`;
 const apiLinks=()=>API.map(a=>`<a class="mi" href="#${a[0]}" ${cur(a[0])}><b>${a[1]}</b><span>${a[2]}</span></a>`).join("");
-$("menu").innerHTML=L("buy","home","Home")+L("wallet","wallet","Wallet")+L("rewards","trophy","Rewards")+L("tools","grid","Tools")+L("help","help","Help")+`<span class="mw"><button class="mb" data-act="pop" aria-expanded="${V.open==="api"}" aria-haspopup="true" ${inApi?'aria-current="page"':""}>${ico("code",18)}<span>API</span></button>${V.open==="api"?`<div class="pop">${apiLinks()}</div>`:""}</span>`+(ad?L("admin","shield","Admin"):"");
+$("menu").innerHTML=L("buy","home","Home")+L("wallet","wallet","Wallet")+L("rewards","trophy","Rewards")+L("tools","grid","Tools")+L("help","help","Help")+L("support","help","Support")+`<span class="mw"><button class="mb" data-act="pop" aria-expanded="${V.open==="api"}" aria-haspopup="true" ${inApi?'aria-current="page"':""}>${ico("code",18)}<span>API</span></button>${V.open==="api"?`<div class="pop">${apiLinks()}</div>`:""}</span>`+(ad?L("admin","shield","Admin"):"");
 const M=(h,i,t,d)=>`<a class="mi" href="#${h}" ${cur(h)}><b>${t}</b><span>${d}</span></a>`;
-$("sheet").innerHTML=V.open==="sheet"?`<div class="sheet glass" role="dialog" aria-label="Menu">${M("activity","receipt","Activity","Orders and receipts")}${M("tools","grid","Tools","Planner, calculator, memo and more")}${M("help","help","Help","FAQ and support")}<p class="gl">API for resellers</p>${apiLinks()}${ad?M("admin","shield","Admin","Prices, users and orders"):""}${M("settings","cog","Settings","Theme, PIN, vibration")}${M("terms","file","Terms and privacy","How we handle your money")}<button class="mi" data-act="install"><b>Install app</b><span>Add GIGASUB to your home screen</span></button><button class="mi" data-act="theme"><b>Switch theme</b><span>Light or dark</span></button>${S.user?`<button class="mi" data-act="logout"><b>Log out</b><span>${esc(S.user.email)}</span></button>`:""}</div>`:"";
+$("sheet").innerHTML=V.open==="sheet"?`<div class="sheet glass" role="dialog" aria-label="Menu">${M("activity","receipt","Activity","Orders and receipts")}${M("tools","grid","Tools","Planner, calculator, memo and more")}${M("support","help","Live support","Messages and assistance")}${S.user?.agent?M("inbox","help","Agent inbox","Your assigned conversations"):""}${M("help","help","Help","FAQ and support")}<p class="gl">API for resellers</p>${apiLinks()}${ad?M("admin","shield","Admin","Prices, users and orders"):""}${M("settings","cog","Settings","Theme, PIN, vibration")}${M("terms","file","Terms and privacy","How we handle your money")}<button class="mi" data-act="install"><b>Install app</b><span>Add GIGASUB to your home screen</span></button><button class="mi" data-act="theme"><b>Switch theme</b><span>Light or dark</span></button>${S.user?`<button class="mi" data-act="logout"><b>Log out</b><span>${esc(S.user.email)}</span></button>`:""}</div>`:"";
 $("burger").setAttribute("aria-expanded",V.open==="sheet");
 $("tabbar").innerHTML=`<a href="#buy" ${cur("buy")}>${ico("home",22)}<span>Home</span></a><a href="#wallet" ${cur("wallet")}>${ico("wallet",22)}<span>Wallet</span></a><button class="tphone" data-act="ph" aria-label="Mini shop · Buy data or airtime">${ico("phone",24)}</button><a href="#rewards" ${cur("rewards")}>${ico("trophy",22)}<span>Rewards</span></a><button data-act="sheet" aria-label="More">${ico("more",22)}<span>More</span></button>`;
 $("acct").innerHTML=S.user?`<a class="av2" href="#settings" aria-label="Settings">${esc((S.user.name||"?").trim().charAt(0).toUpperCase())}</a><button class="pill glass lo" data-act="logout" aria-label="Log out">${ico("out",18)}<span>Log out</span></button>`:`<a class="pill glass" href="#login">Log in</a><a class="pill acc" href="#signup">Sign up</a>`;
 const act=document.activeElement&&document.activeElement.id;
-try{if(!V.ph)$("app").innerHTML=PAGES[pg]();if(act&&$(act)){const e=$(act);e.focus();try{e.setSelectionRange(e.value.length,e.value.length)}catch(_){}}}catch(e){console.error(e)}try{rcWin2()}catch(e){}try{cfWin()}catch(e){}try{processingWin()}catch(e){}try{drawPhone()}catch(e){console.error(e)}}
+document.body.classList.toggle("in-support",pg==="support"||pg==="inbox");
+try{if(!V.ph){
+  $("app").innerHTML=(["buy","login"].includes(pg)?"":pageBack())+PAGES[pg]();
+  window.syncSupport?.();
+}if(act&&$(act)){const e=$(act);e.focus();try{e.setSelectionRange(e.value.length,e.value.length)}catch(_){}}}catch(e){console.error(e)}try{rcWin2()}catch(e){}try{cfWin()}catch(e){}try{processingWin()}catch(e){}try{drawPhone()}catch(e){console.error(e)}}
 Object.assign(IC,{bulk:"M12 3l9 5-9 5-9-5zM3 13l9 5 9-5M3 17.5l9 5 9-5"});
 try{S.rm=localStorage.getItem("gigaly-rm")!=="0"}catch(e){S.rm=true}
 const bkNums=()=>[...new Set((V.bk||"").split(/[\s,;]+/).map(x=>x.replace(/\D/g,"")).filter(Boolean))];
@@ -1026,7 +1066,7 @@ return rcImg.c[key]=c.toDataURL("image/png")}
 const rcWin2=()=>{if(V.pn)return rcWin();const el=$("rcbox");
 if(V.sheet){const o=S.orders.find(x=>x.id===V.sheet),L=o?cardsOf(o):[],b=NB2[o&&o.phone]||NB2.MTN,val=o?(o.plan.match(/₦[\d,]+/)||[""])[0]:"";el.innerHTML=o?`<div class="rcw"><div class="rcp rcs"><div class="row noprint" style="margin-top:0"><button class="pill acc" data-act="rcp">Print</button><button class="pill glass" data-act="shx">Close</button></div><div class="rcsheet">${L.map(k=>`<div class="rcc"><b style="background:${b[0]};color:${b[1]}">${esc(o.phone)} ${esc(val)}</b><code>${esc(String(k.pin).replace(/(.{4})/g,"$1 ").trim())}</code><small>Serial ${esc(k.serial)}</small></div>`).join("")}</div></div></div>`:"";return}
 const o=V.rc&&receiptRecord(V.rc);if(!o)return rcWin();
-el.innerHTML=`<div class="rcw" data-act="rcx"><div class="rcp rcv" role="dialog" aria-label="Receipt"><img class="rcimg" alt="Receipt for ${o.funding?"wallet credit":"order"} ${esc(o.id)}" src="${rcImg(o)}"><div class="row noprint" style="margin-top:0"><button class="pill acc" data-act="rcdl">Download</button><button class="pill glass" data-act="rcshare">Share</button>${cardsOf(o).length?`<button class="pill glass" data-act="rcprint" data-v="${esc(o.id)}">Print cards</button>`:`<button class="pill glass" data-act="rcp">Print</button>`}<a class="pill glass" href="${SUPPORT_URL}">Report a problem on Telegram</a><button class="pill glass" data-act="rcx">Close</button></div></div></div>`};
+el.innerHTML=`<div class="rcw" data-act="rcx"><div class="rcp rcv" role="dialog" aria-label="Receipt"><img class="rcimg" alt="Receipt for ${o.funding?"wallet credit":"order"} ${esc(o.id)}" src="${rcImg(o)}"><div class="row noprint" style="margin-top:0"><button class="pill acc" data-act="rcdl">Download</button><button class="pill glass" data-act="rcshare">Share</button>${cardsOf(o).length?`<button class="pill glass" data-act="rcprint" data-v="${esc(o.id)}">Print cards</button>`:`<button class="pill glass" data-act="rcp">Print</button>`}<a class="pill glass" href="${SUPPORT_URL}">Report a problem on Telegram</a><button class="glass page-back" data-act="rcx">${ico("back",20)} Back</button></div></div></div>`};
 const runAct=a=>a==="bulk"?bulkRun():a==="rcard"?rcRun():pay();
 function rcRun(){const u=me(),n=V.net,d=+V.rcd||100,q=Math.max(1,Math.min(40,+V.rcq||5)),amt=d*q;if(u.balance<amt)return;const cards=Array.from({length:q},()=>({pin:rnd(16),serial:rnd(10)})),id="G"+(1000+S.orders.length+1);u.balance-=amt;award(Math.floor(amt/100));S.orders.push({id,t:new Date().toTimeString().slice(0,5),d:today(),net:"Recharge card",plan:q+" × "+N(d)+" "+n,phone:n,amt,u:u.email,tok:JSON.stringify(cards)});V.rcres=id;V.fx=Date.now();V.cl=0;setTimeout(()=>{V.fx=0;render()},1100);buzz();save()}
 SCR.cards=c=>{if(!S.user)return needLogin("Recharge cards");const d=+V.rcd||100,q=Math.max(1,Math.min(40,+V.rcq||5)),r=V.rcres&&S.orders.find(x=>x.id===V.rcres);
