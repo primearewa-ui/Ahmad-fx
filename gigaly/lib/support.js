@@ -35,7 +35,13 @@ export async function support(db,user,b,res) {
   if (b.photo || op==="avatar") {
     const {error} = await run({...args,op:op==="avatar"?"avatar-check":"upload"});
     if (error?.message==="Upload limit") return fail(429,"Photo limit reached. Please try again in an hour.");
-    if (error) return fail(403,"Check your access and refresh before uploading.");
+    if (error) {
+      if (["Staff only","Not assigned","Personal chat only","Admin only"].includes(error.message))
+        return fail(403,"You no longer have access to this conversation.");
+      if (error.message==="Stale agent" || error.message==="Assignment changed; refresh first")
+        return fail(409,"Information changed. Refresh and retry.");
+      return fail(503,"Could not prepare the photo. Please retry.");
+    }
     const bytes = await supportPhoto(b.photo,op==="avatar");
     if (!bytes) return fail(400,"Choose a smaller JPEG, PNG or WebP photo (up to 1 MB after compression).");
     args.image = randomUUID()+".jpg";
@@ -44,8 +50,11 @@ export async function support(db,user,b,res) {
   }
   const {data,error} = await run(args);
   // Only discard files known to be unreferenced. A network timeout can follow a successful commit.
-  if (args.image && (data?.duplicate || error?.code==="P0001" || error?.code?.startsWith("23"))) {
-    await db.storage.from(bucket).remove([args.image]).catch(()=>{});
+  if (args.image && (data?.duplicate || ["P0001","40P01","40001"].includes(error?.code) || error?.code?.startsWith("23"))) {
+    try {
+      const removed = await db.storage.from(bucket).remove([args.image]);
+      if (removed.error) console.warn("Support image cleanup failed", {image:args.image});
+    } catch { console.warn("Support image cleanup failed", {image:args.image}); }
   }
   if (error) {
     if (["Staff only","Not assigned","Personal chat only"].includes(error.message))

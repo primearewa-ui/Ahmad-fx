@@ -249,6 +249,8 @@ export function openSupport({root,api,sb,presence,availabilityButton,route,uploa
     if(form.dataset.member)return submit("edit",{member:form.dataset.member,revision:+form.dataset.version,
       label:values.label,available:values.available==="yes"});
     const row=form.closest("[data-peer]");
+    if (!Object.hasOwn(values,"member"))
+      return error(Error("Choose an available agent or Unassigned."));
     return submit("assign",{peer:row.dataset.peer,member:values.member||null,revision:+row.dataset.version});
   };
   root.onchange=e=>{
@@ -256,7 +258,10 @@ export function openSupport({root,api,sb,presence,availabilityButton,route,uploa
     if(!file)return;
     const form=e.target.form;
     if(form.id==="desk-compose")$("photo-name").innerHTML=esc(file.name)+" "+btn("clear","Remove");
-    else void submit("avatar",{member:form.dataset.member,revision:+form.dataset.version},file);
+    else {
+      e.target.value=""; // Allow choosing the same photo after an upload fails.
+      void submit("avatar",{member:form.dataset.member,revision:+form.dataset.version},file);
+    }
   };
   root.onclick=e=>{
     const button=e.target.closest("[data-chat]");

@@ -7,12 +7,12 @@ import {support,supportPhoto} from "../lib/support.js";
 
 test("private support: welcome, role boundaries, assignment, retries, history, storage and removal",async()=>{
   const db=new PGlite();
-  const [owner,customer,agent,other]=[1,2,3,4].map(n=>String(n).repeat(8)+"-1111-4111-8111-111111111111");
+  const [owner,customer,agent,other,replacement]=[1,2,3,4,5].map(n=>String(n).repeat(8)+"-1111-4111-8111-111111111111");
   const q=async(sql,...params)=>(await db.query(sql,params)).rows[0]?.v;
   const act=(id,op,params={})=>q("select support_request($1,$2) v",id,{op,...params});
   const staff=(id,op,params={})=>act(id,op,{desk:true,peer:customer,...params});
   const apply=async name=>db.exec(await readFile(new URL("../supabase/"+name+".sql",import.meta.url),"utf8"));
-  const as=async uid=>db.exec("reset role;set test.uid='"+uid+"';set role authenticated;");
+  const as=async uid=>{await db.exec("reset role");await q("select set_config('test.uid',$1,false) v",uid);await db.exec("set role authenticated");};
   try{
     await db.exec(`create role anon;create role authenticated;create role service_role;create schema auth;
       create table auth.users(id uuid primary key,email text,raw_user_meta_data jsonb);
@@ -28,6 +28,8 @@ test("private support: welcome, role boundaries, assignment, retries, history, s
     await q("select support_chat($1,null,'send','old')",other);
     await apply("support-agents");
     await apply("support-agents");
+    await apply("support-agent-locking");
+    await apply("support-agent-locking");
     assert.deepEqual((await act(other,"read")).messages.map(m=>m.body),["old"]);
     assert.equal((await act(customer,"read")).messages[0].body,"We are connecting you to an agent right now. Please wait a moment while we get someone to assist you.");
     assert.equal((await act(customer,"read")).messages.length,1);
@@ -76,7 +78,17 @@ test("private support: welcome, role boundaries, assignment, retries, history, s
       await assert.rejects(q("insert into storage.objects values('gigasub-support','other.jpg')"));
     }
     await db.exec("reset role");
-    await act(owner,"remove",{member:agent,revision:3});
+    await q("insert into auth.users(id,email) values($1,'replacement')",replacement);
+    await act(owner,"promote",{email:"replacement",label:"Agent 2"});
+    await act(owner,"edit",{member:replacement,revision:1,label:"Agent 2",available:true});
+    const beforeAssign=await staff(owner,"read");
+    await staff(owner,"assign",{member:replacement,revision:beforeAssign.version});
+    await assert.rejects(staff(agent,"read"));
+    await assert.rejects(staff(owner,"assign",{member:agent,revision:beforeAssign.version}));
+    const reassigned=await staff(replacement,"read");
+    await staff(owner,"assign",{member:agent,revision:reassigned.version});
+    await assert.rejects(staff(replacement,"read"));
+    await act(owner,"remove",{member:agent,revision:4});
     await assert.rejects(staff(agent,"read"));
     await as(agent);
     assert.equal(+await q("select count(*) v from storage.objects"),0);
@@ -86,6 +98,7 @@ test("private support: welcome, role boundaries, assignment, retries, history, s
 
 test("photo validation, decoding and metadata removal",async()=>{
   const png=await sharp({create:{width:600,height:400,channels:3,background:"blue"}}).png().withMetadata().toBuffer();
+  assert.ok((await sharp(png).metadata()).exif, "fixture must contain EXIF metadata");
   const image="data:image/png;base64,"+png.toString("base64");
   const result=await sharp(await supportPhoto(image,true)).metadata();
   assert.equal(result.format,"jpeg");
@@ -106,4 +119,30 @@ test("support API takes identity from session and ignores client-provided file p
   const saved=await support(db,user,{op:"send",content:"text",uid:"other",image:"private.jpg"},res);
   assert.equal(saved.uid,"self");
   assert.equal(saved.args.image,undefined);
+});
+
+test("support upload distinguishes transient failures from lost authorization",async()=>{
+  const response=()=>({status(n){this.code=n;return this},json(x){return x}});
+  for(const [message,expected] of [["Not assigned",403],["Stale agent",409],["Upload limit",429],["statement timeout",503]]){
+    const res=response();
+    const db={rpc:async()=>({error:{message}})};
+    await support(db,{id:"user",role:"user"},{op:"avatar",photo:"photo"},res);
+    assert.equal(res.code,expected,message);
+  }
+});
+
+test("failed image sends clean up only after a confirmed transaction rollback",async()=>{
+  const bytes=await sharp({create:{width:16,height:16,channels:3,background:"red"}}).png().toBuffer();
+  const photo="data:image/png;base64,"+bytes.toString("base64");
+  const request="66666666-6666-4666-8666-666666666666";
+  for (const [code,shouldRemove] of [["40P01",true],["40001",true],["P0001",true],["NETWORK",false]]){
+    const removed=[];
+    const db={
+      rpc:async(_,params)=>params.args.op==="upload"?{data:{ok:true}}:{error:{code}},
+      storage:{from:()=>({upload:async()=>({}),remove:async paths=>{removed.push(...paths);return {}}})}
+    };
+    const res={status(n){this.code=n;return this},json(x){return x}};
+    await support(db,{id:"user",role:"user"},{op:"send",desk:false,request,content:"Hi",photo},res);
+    assert.equal(removed.length,shouldRemove?1:0,code);
+  }
 });
