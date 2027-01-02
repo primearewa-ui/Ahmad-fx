@@ -1,5 +1,5 @@
 import { brandCopy } from "../lib/brand.js";
-import { korapaySettings, korapaySetupIssues } from "../lib/korapay.js";
+import { korapaySettings, korapaySetupIssues, temporaryCheckoutEnabled } from "../lib/korapay.js";
 import { networks, partnerEnabled } from "../lib/vtung.js";
 import { cachedPlans, environment } from "../lib/vtung-catalogue.js";
 import { admin, userFrom } from "../lib/db.js";
@@ -34,11 +34,11 @@ export default async function handler(req, res) {
       out.vtuAdmin = { plans:all.flat(), sync:sync.data || [], syncError:!!sync.error || vtuCatalogueError, report:report.data || null, reportError:!!report.error };
     }
     const kora = korapaySettings();
-    if (kora) {
+    if (kora || (temporaryCheckoutEnabled() && !u.suspended && u.email)) {
       const payments = await admin.from("korapay_topups")
         .select("payment_ref,transaction_ref,amount,status,created_at,credited_at")
         .eq("user_id", u.id).order("created_at", { ascending: false }).limit(30);
-      out.korapay = { history: payments.data || [], unavailable: !!payments.error };
+      out.korapay = { history: payments.data || [], unavailable: !!payments.error, temporaryTest: temporaryCheckoutEnabled() && !u.suspended && !!u.email };
     }
     if (u.role === "admin" && !u.suspended) {
       if (kora) out.koraWebhook = kora.origin + "/api/webhooks/korapay";

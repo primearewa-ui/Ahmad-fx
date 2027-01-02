@@ -1,4 +1,4 @@
-import { startCheckout, verifyCheckout, korapaySettings } from "../lib/korapay.js";
+import { startCheckout, verifyCheckout, korapaySettings, temporaryCheckoutEnabled, startTemporaryCheckout } from "../lib/korapay.js";
 import { admin, userFrom, bad } from "../lib/db.js";
 import { verifyAndCredit } from "../lib/pay.js";
 export default async function handler(req, res) {
@@ -6,6 +6,13 @@ export default async function handler(req, res) {
   const u = await userFrom(req); if (!u) return bad(res, 401, "Log in first.");
   const b = req.body || {};
   if (b.provider === "korapay") {
+    if (b.action === "start" && temporaryCheckoutEnabled())
+      return bad(res, 409, "KoraPay is in test mode. Refresh Wallet to see the test checkout.");
+    if (b.action === "test") {
+      if (!temporaryCheckoutEnabled()) return bad(res, 409, "The test checkout is disabled. Refresh Wallet.");
+      const result = startTemporaryCheckout(u, b.amount);
+      return res.status(result.status || 200).json(result);
+    }
     const settings = korapaySettings();
     if (!settings) return bad(res, 503, "KoraPay is unavailable.");
     try {

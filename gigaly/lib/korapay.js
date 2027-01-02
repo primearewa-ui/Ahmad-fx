@@ -44,10 +44,26 @@ async function request(path, settings, body) {
   return result.data;
 }
 
-export async function startCheckout(db, user, input, settings) {
+export const temporaryCheckoutEnabled = (env = process.env) => env.KORAPAY_TEMP_TEST_CHECKOUT === "true";
+const testCheckoutUrl = "https://test-checkout.korapay.com/pay/5fYBRDqq1iYwcOW";
+
+function fundingAmount(user, input) {
   const amount = money(input);
   if (user.suspended || !user.email) return {status:403,error:"Funding unavailable."};
   if (!(amount >= 100 && amount <= 500000)) return {status:400,error:"Enter ₦100 to ₦500,000."};
+  return {amount};
+}
+
+// The shared payment link does not bind an amount or a reference to this account.
+export function startTemporaryCheckout(user, input) {
+  const result = fundingAmount(user, input);
+  return result.error ? result : {url:testCheckoutUrl};
+}
+
+export async function startCheckout(db, user, input, settings) {
+  const result = fundingAmount(user, input);
+  if (result.error) return result;
+  const {amount} = result;
   const reference = "GK" + randomUUID().replaceAll("-","");
   const { error } = await db.from("korapay_topups").insert({user_id:user.id, payment_ref:reference, amount});
   if (error) throw error;
