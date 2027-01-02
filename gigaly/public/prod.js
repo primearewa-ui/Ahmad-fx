@@ -384,11 +384,28 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
       V.svc = "airtime"; V.net = r.network; V.amt = r.amount; V.phone = r.phone; V.done = null;
       go("airtime");
     },
-    async korapayStart(_, button) {
+    korapayTestReview(_, button) {
+      const card = button.closest("[data-korapay]");
+      const amount = card.querySelector("input").value.trim();
+      if (!/^\d{1,6}(\.\d{1,2})?$/.test(amount) || Number(amount) < 100 || Number(amount) > 500000)
+        return toast("Enter ₦100 to ₦500,000 with up to two decimal places.");
+      const summary = card.querySelector("[data-korapay-summary]");
+      summary.querySelector("strong").textContent = depositMoney(amount);
+      const confirm = summary.querySelector("button");
+      confirm.dataset.v = amount;
+      summary.hidden = false;
+      confirm.focus();
+    },
+    async korapayStart(reviewed, button) {
       const amount = button.closest("[data-korapay]").querySelector("input").value.trim();
+      const summary = button.closest("[data-korapay-summary]");
+      if (summary && amount !== reviewed) {
+        summary.hidden = true;
+        return toast("Review your test amount again.");
+      }
       button.disabled = true;
       try {
-        const result = await api("topup", { provider: "korapay", action: "start", amount });
+        const result = await api("topup", { provider: "korapay", action: summary ? "test" : "start", amount });
         location.assign(result.url);
       } catch (e) { await load(); toast(e.message); }
       finally { button.disabled = false; }
@@ -582,14 +599,21 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
   const korapayCard = prefix => {
     if (!S.korapay) return S.user?.role==="admin" && S.koraIssue
       ? `<div class="note" style="overflow-wrap:anywhere"><b>KoraPay · Admin only</b><p>${esc(S.koraIssue)}</p></div>` : "";
-    if (S.korapay.unavailable) return '<p class="sub">KoraPay payment history is unavailable.</p>';
+    const { temporaryTest, unavailable, history } = S.korapay;
     return `<section class="note deposit-method" data-korapay>
-      <h3><i>${ico("wallet",18)}</i> KoraPay</h3>
-      <p>Use secure checkout. Your balance updates after verification.</p>
-      <label for="${prefix}korapay">Amount (₦100 to ₦500,000)</label>
+      <h3><i>${ico("wallet",18)}</i> ${temporaryTest ? "KoraPay · TEMPORARY TEST CHECKOUT" : "KoraPay"}</h3>
+      ${temporaryTest ? '<p>For testing only. Your wallet will not be credited. Enter your amount again on KoraPay’s page.</p>' :
+        '<p>Use secure checkout. Your balance updates after verification.</p>'}
+      ${temporaryTest || !unavailable ? `<label for="${prefix}korapay">${temporaryTest?"Test amount":"Amount"} (₦100 to ₦500,000)</label>
       <input id="${prefix}korapay" inputmode="decimal" maxlength="9" autocomplete="off" placeholder="2000">
-      <div class="row"><button class="pill acc" data-act="korapayStart">Open KoraPay checkout</button></div>
-      ${S.korapay.history.map(p => `<div class="note" style="overflow-wrap:anywhere">
+      <div class="row"><button class="pill acc" data-act="${temporaryTest?"korapayTestReview":"korapayStart"}">${temporaryTest?"Review test amount":"Open KoraPay checkout"}</button></div>` : ""}
+      ${temporaryTest ? `<div class="note" data-korapay-summary hidden>
+        <p>Test amount entered: <strong></strong></p>
+        <p>This amount is not sent to KoraPay. Enter it again on the test checkout. No GigaSub deposit will be created.</p>
+        <button class="pill acc" data-act="korapayStart">Continue to KoraPay test checkout</button>
+      </div>` : ""}
+      ${unavailable ? '<p class="sub">KoraPay payment history is unavailable.</p>' : ""}
+      ${history.map(p => `<div class="note" style="overflow-wrap:anywhere">
         <b>${esc(depositMoney(p.amount))} · ${esc(p.status)}</b><br>
         <small>${esc(new Date(p.created_at).toLocaleString())} · ${esc(p.payment_ref)}</small>
         ${["PENDING","FAILED"].includes(p.status) ? `<p>Already paid? Check here before starting another payment.</p>
