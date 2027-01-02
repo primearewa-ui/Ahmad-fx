@@ -31,7 +31,7 @@ test("private support: welcome, role boundaries, assignment, retries, history, s
     await apply("support-agent-locking");
     await apply("support-agent-locking");
     assert.deepEqual((await act(other,"read")).messages.map(m=>m.body),["old"]);
-    assert.equal((await act(customer,"read")).messages[0].body,"We are connecting you to an agent right now. Please wait a moment while we get someone to assist you.");
+    assert.equal((await act(customer,"read")).messages[0].body,"Thank you for contacting GigaSub support. We are connecting you to an agent right now.");
     assert.equal((await act(customer,"read")).messages.length,1);
     for(let i=0;i<30;i++)assert.equal((await act(customer,"upload")).ok,true);
     await assert.rejects(act(customer,"upload"),/Upload limit/);

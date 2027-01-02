@@ -24,7 +24,7 @@ async function compress(file,avatar){
   return result;
 }
 
-export function openSupport({root,api,sb,presence,availabilityButton,route,upload}){
+export function openSupport({root,api,sb,presence,availabilityButton,route,upload,onCustomerOrders}){
   const admin=S.user.role==="admin", desk=admin||route==="inbox";
   let peer, stopped=false, channel, timer, debounce, generation=0, busy=false, reading=false, queued=false;
   let page=0, filter="all", version, messages=[], more=false, draft, roster=[], customer="";
@@ -96,6 +96,7 @@ export function openSupport({root,api,sb,presence,availabilityButton,route,uploa
     if(!$("desk-log")){
       body.innerHTML=`<div id="desk-state"></div>
         <div id="desk-log" role="log" aria-label="Messages"></div>
+        ${desk?`<div id="quick-replies" class="row">${btn("quick-ref","Ask for transaction reference")}${btn("quick-update","Say we’re checking")}</div>`:""}
         <form id="desk-compose">
           <label class="clip glass" title="Attach photo">${ico("plus",20)}<input ${photoInput} aria-label="Attach photo"></label>
           <textarea id="chat-text" aria-label="Message" placeholder="Write a message…" rows="1" maxlength="1200"></textarea>
@@ -105,11 +106,12 @@ export function openSupport({root,api,sb,presence,availabilityButton,route,uploa
     version=data.version;
     const joined=data.joined?identity(data.joined,data.avatar):"";
     $("desk-state").innerHTML=`<div class="support-heading">
-      ${desk?`<strong>${esc(customer)}</strong>${btn(data.closed?"reopen":"close",data.closed?"Reopen":"Resolve")}`:
+      ${desk?`<strong>${esc(customer)}</strong>${btn(data.closed?"reopen":"close",data.closed?"Reopen":"Resolve")}${admin&&data.email?btn("orders","Customer transactions"):""}`:
         '<span>Support · <span id="availability"></span></span>'}
       ${joined}</div>${data.closed?"Resolved"+(desk?"":" · Send a message to reopen"):
       joined?"Agent joined":data.online?"Connecting · Waiting for an agent":"Waiting · Support is offline. You can still send messages."}`;
     $("desk-compose").hidden=desk&&data.closed;
+    if(desk)$("quick-replies").hidden=data.closed;
     const latest=data.messages||[];
     // After a long disconnection keep "Earlier messages" contiguous with the newest page.
     if(messages.length&&latest.length===60&&latest[0].id>messages.at(-1).id)messages=[];
@@ -272,6 +274,14 @@ export function openSupport({root,api,sb,presence,availabilityButton,route,uploa
       navigate();
       customer=button.querySelector("b").textContent;
       scrollTo(0,0);
+      return;
+    }
+    if(op==="orders"&&admin&&peer){onCustomerOrders?.(customer);return}
+    if(op==="quick-ref"||op==="quick-update"){
+      const input=$("chat-text");
+      if(!desk||!input||$("desk-compose").hidden)return;
+      if(!input.value)input.value=op==="quick-ref"?"Please share the GigaSub transaction reference so I can check this for you.":"I’m checking the details and will update you here.";
+      input.focus();
       return;
     }
     if(op==="clear"){

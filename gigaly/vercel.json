@@ -3,6 +3,14 @@
   "outputDirectory": "public",
   "rewrites": [
     {
+      "source": "/docs",
+      "destination": "/help-centre.html"
+    },
+    {
+      "source": "/docs/:article",
+      "destination": "/help-centre.html"
+    },
+    {
       "source": "/api/webhooks/korapay",
       "destination": "/api/vtu-webhook?provider=korapay"
     },

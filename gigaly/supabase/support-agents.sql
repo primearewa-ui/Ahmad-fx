@@ -182,7 +182,7 @@ begin
      insert into support_threads(user_id) values(uid) on conflict do nothing;
      if found then
        insert into support_messages(user_id,staff,body,welcome) values(uid,true,
-        'We are connecting you to an agent right now. Please wait a moment while we get someone to assist you.',true);
+        'Thank you for contacting GigaSub support. We are connecting you to an agent right now.',true);
      end if;
    end if;
  end if;

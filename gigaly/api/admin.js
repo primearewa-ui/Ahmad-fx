@@ -2,12 +2,13 @@ import { networks, partnerEnabled } from "../lib/vtung.js";
 import { admin, userFrom, bad } from "../lib/db.js";
 import { adminPush } from "../lib/push.js";
 import { syncSupplierPlans, environment } from "../lib/vtung-catalogue.js";
-const id = () => "ADM" + Date.now() + Math.random().toString(36).slice(2, 6);
+import { controlActions, controlCentre } from "../lib/control-centre.js";
 export default async function handler(req, res) {
   if (req.method !== "POST") return bad(res, 405, "POST only.");
   const u = await userFrom(req); if (!u || u.role !== "admin") return bad(res, 403, "Admins only.");
-  const b = req.body || {}, n = Math.round(+b.amount);
-  if (u.suspended && ["vtuSync","vtuPlan"].includes(b.action)) return bad(res,403,"Admins only.");
+  const b = req.body || {};
+  if (controlActions.has(b.action)) return controlCentre(admin,u,b,res);
+  if (u.suspended) return bad(res,403,"Admins only.");
   if (partnerEnabled() && ["price","code","addplan"].includes(b.action) && Object.hasOwn(networks,b.grp))
     return bad(res,400,"VTU.ng manages data plans and prices.");
   try {
@@ -40,17 +41,20 @@ export default async function handler(req, res) {
         const result = await adminPush(admin, u, b);
         return res.status(result.status || 200).json(result);
       }
-      case "credit": if (!(n > 0)) return bad(res, 400, "Enter an amount."); await admin.rpc("credit_wallet", { uid: b.uid, amt: n, ref: id(), method: "Admin credit" }); break;
-      case "debit": {
-        if (!(n > 0)) return bad(res, 400, "Enter an amount.");
-        const { data: ok } = await admin.rpc("debit_wallet", { uid: b.uid, amt: n });
-        if (!ok) return bad(res, 400, "That user has less than that.");
-        await admin.from("funds").insert({ user_id: b.uid, reference: id(), amount: -n, method: "Admin debit" }); break; }
       case "post": await admin.from("notices").insert({ title: String(b.t).slice(0, 60), message: String(b.m).slice(0, 200) }); break;
       case "delnote": await admin.from("notices").delete().eq("id", b.id); break;
       case "cfg": for (const [k, v] of Object.entries(b.cfg || {})) if (["wa","dev","bonus","ptv","rdisc","rfee","off"].includes(k)) await admin.from("settings").upsert({ key: k, value: String(v) }); break;
-      case "suspend": await admin.from("profiles").update({ suspended: !!b.value }).eq("id", b.uid); break;
-      case "pinreset": await admin.from("profiles").update({ pin_hash: null, pin_tries: 0, pin_locked_until: null }).eq("id", b.uid); break;
+      case "suspend": {
+        if (typeof b.value !== "boolean") return bad(res,400,"Invalid account state.");
+        const {data,error}=await admin.from("profiles").update({suspended:b.value}).eq("id",b.uid).eq("role","user").select("id");
+        if (error || data?.length!==1) return bad(res,409,"Could not update this customer account.");
+        break;
+      }
+      case "pinreset": {
+        const {data,error}=await admin.from("profiles").update({pin_hash:null,pin_tries:0,pin_locked_until:null}).eq("id",b.uid).eq("role","user").select("id");
+        if (error || data?.length!==1) return bad(res,409,"Could not reset this customer’s PIN.");
+        break;
+      }
       case "addplan": {
         const name = String(b.name || "").trim().slice(0, 40), price = Math.round(+b.price);
         if (!name || !(price > 0)) return bad(res, 400, "Enter a plan name and a price.");
@@ -73,7 +77,7 @@ export default async function handler(req, res) {
         break; }
       default: return bad(res, 400, "Unknown action.");
     }
-    await admin.from("admin_log").insert({ admin_id: u.id, action: b.action, detail: { uid: b.uid, amount: n, grp: b.grp, price: b.price } });
+    await admin.from("admin_log").insert({ admin_id: u.id, action: b.action, detail: { uid: b.uid, suspended: b.action==="suspend"?b.value:undefined, grp: b.grp, price: b.price } });
     res.json({ ok: true });
   } catch (e) { bad(res, 500, b.action === "vtuSync" ? "Could not sync. Check the supplier connection or wait a minute and try again." : "Something went wrong."); }
 }

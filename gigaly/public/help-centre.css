@@ -1,0 +1,23 @@
+:root{--bg:#eaf0fb;--ink:#0c1a2e;--mute:#465871;--accent:#1743ce;--glass:rgba(255,255,255,.65);--border:rgba(255,255,255,.85);color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0a1222;--ink:#eef3ff;--mute:#b4c2da;--accent:#9cb6ff;--glass:rgba(255,255,255,.09);--border:rgba(255,255,255,.18);color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0a1222;--ink:#eef3ff;--mute:#b4c2da;--accent:#9cb6ff;--glass:rgba(255,255,255,.09);--border:rgba(255,255,255,.18);color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;background:radial-gradient(48rem 30rem at 92% 0,rgba(91,134,255,.26),transparent 65%),var(--bg);min-height:100vh;overflow-wrap:anywhere}
+.wrap{max-width:1000px;margin:auto;padding:1rem}
+header,header nav,footer,.links{display:flex;align-items:center;gap:1rem;flex-wrap:wrap}
+header{justify-content:space-between}
+.brand{display:flex;align-items:center;gap:.5rem;font-weight:800;color:inherit;text-decoration:none}
+a{color:var(--accent);text-underline-offset:.2em}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+h1,h2{line-height:1.2;margin:.4em 0}
+.glass{background:var(--glass);border:1px solid var(--border);border-radius:18px;padding:clamp(1rem,3vw,1.5rem);box-shadow:0 12px 36px -28px #2459ff}
+@media(min-width:800px){.hero{backdrop-filter:blur(8px)}}
+.hint{color:var(--mute)}
+input{display:block;width:100%;max-width:38rem;padding:.65rem .8rem;border:1px solid var(--mute);border-radius:10px;background:var(--bg);color:inherit;font:inherit}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));gap:1rem;margin-block:1rem}
+ul{padding-inline-start:1.3rem}
+li a{display:inline-flex;align-items:center;min-height:44px}
+.reading{max-width:72ch;margin-block:1rem}
+button{font:inherit;min-height:44px;border:1px solid var(--mute);background:var(--glass);color:inherit;border-radius:10px;padding:.4rem 1rem;cursor:pointer}
+button[aria-pressed=true]{background:var(--accent);color:var(--bg)}
+footer a,header nav a{min-height:44px;display:inline-flex;align-items:center}
