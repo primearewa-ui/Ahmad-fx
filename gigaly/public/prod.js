@@ -187,12 +187,6 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
   const fx = c => { V.fx = Date.now(); V.cl = c || 0; setTimeout(() => { V.fx = 0; V.cl = 0; render(); }, 1100); buzz(); };
   const cfgIn = () => ({ wa: g("cwa").replace(/\D/g, "") || S.cfg.wa, dev: g("cdev").replace(/\D/g, "") || S.cfg.dev,
     bonus: g("cbonus").replace(/\D/g, "") || S.cfg.bonus, ptv: g("cptv").replace(/\D/g, "") || S.cfg.ptv, rdisc: g("crd").replace(/\D/g, "") || S.cfg.rdisc, rfee: g("crf").replace(/\D/g, "") || S.cfg.rfee, off: JSON.stringify(S.cfg.off) });
-  const money = async (a, v) => {
-    const u = S.users[+v], n = Math.round(+g("cr" + v));
-    if (!(n > 0)) { V.cm = "Enter an amount first."; return render(); }
-    await api("admin", { action: a, uid: u.id, amount: n });
-    V.cm = (a === "credit" ? "₦" + n.toLocaleString("en-NG") + " credited to " : "₦" + n.toLocaleString("en-NG") + " debited from ") + u.name + "."; await load();
-  };
 
   // ---- Buying with a PIN (checked on the server) ----
   const doBuy = async pin => {
@@ -544,7 +538,6 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
     async upgrade() { await api("me", { action: "upgrade" }); fx(0); toast("Welcome, reseller. Your prices are lower now"); await load(); },
     async dva() { await api("me", { action: "dva" }); await load(); },
     async copy(v) { try { await navigator.clipboard.writeText(v); toast("Copied"); } catch (e) { toast(v); } },
-    credit: v => money("credit", v), debit: v => money("debit", v),
     async vtuSync() {
       const result = await api("admin",{action:"vtuSync"});
       V.vtuSyncResult = Object.entries(result.groups).map(([n,r]) => n + ": " + (r.ok ? r.count + " plans, " + r.added + " new, " + r.changed + " changed, " + r.unavailable + " unavailable" : "sync failed")).join(" · ");
@@ -558,8 +551,6 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
         popular:checked("popular"),recommended:checked("recommended"),featured:checked("featured")});
       V.vtuSyncResult = "Plan settings saved."; await load();
     },
-    async susp(v) { const u = S.users[+v]; await api("admin", { action: "suspend", uid: u.id, value: !u.off }); V.cm = u.name + (u.off ? " restored." : " suspended."); await load(); },
-    async pinreset(v) { const u = S.users[+v]; await api("admin", { action: "pinreset", uid: u.id }); V.cm = "PIN cleared for " + u.name + "."; await load(); },
     async benadd() { const n = g("bn"), p = g("bp").replace(/\D/g, "");
       if (!n || !/^0[789][01]\d{8}$/.test(p)) { V.bm = "Enter a name and a valid 11-digit number."; return render(); }
       V.bm = ""; await api("me", { action: "contactAdd", name: n, phone: p }); toast("Contact saved"); await load(); },
@@ -621,21 +612,19 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
       <p class="sub">After sending the transfer, enter its reference and submit it for admin verification.</p><div class="row"><button class="pill acc" data-act="opaySubmit">Payment sent — submit for review</button></div>` : `<p>Enter the amount you want to send. We’ll show the OPay account before you transfer.</p><label for="${prefix}opay-amount">Amount to send (₦100 to ₦500,000)</label><input id="${prefix}opay-amount" name="amount" inputmode="decimal" autocomplete="off" maxlength="9" value="${esc(V.opayAmount || "")}"><div class="row"><button class="pill acc" data-act="opayAmount">Continue to account details</button></div>` : ""}
       ${history.length ? `<h3>Recent OPay deposits</h3>${history.map(d => `<p><b>${depositMoney(d.amount)}</b> · ${esc({pending:"Pending review",approved:"Approved",rejected:"Rejected"}[d.status])}<br><small>${esc(d.transfer_ref)} · ${esc(depositDate(d.created_at))}</small></p>`).join("")}<button class="pill glass" data-act="opayRefresh">Refresh status</button>` : ""}</div>`;
   };
-  AT.push(["opay", "OPay deposits"]);
-  AT.push(["vtu", "Data pricing & profit"]);
   const adminPage = PAGES.admin;
   PAGES.admin = () => {
     const h = adminPage();
     const { queue = [], queueError } = S.opay || {};
-    const withPending = queue.length ? h.replace(">OPay deposits</button>", `>OPay deposits (${queue.length})</button>`) : h;
-    if (S.user?.role === "admin" && V.at === "vtu") {
+    const slot = (content) => h.replace("<!--control-tail-->", () => content + "<!--control-tail-->");
+    if (S.user?.role === "admin" && !S.user.suspended && ["pr","supplier","reports"].includes(V.at)) {
       const info = S.vtuAdmin, report = info?.report;
       const val = x => x == null ? "" : esc(String(x));
       const metric = (title,r) => `<div class="note"><b>${title}</b><br><small>Completed ${r.completed} · Processing ${r.pending} · Failed/refunded ${r.failed}</small><br>
         Revenue ${N(r.revenue)} · Supplier cost ${N(r.supplier_cost)} · Gross ${N(r.gross_profit_known)} · Estimated net ${N(r.net_profit_known)}<br>
         <small>Missing actual costs: ${r.unknown_cost}; missing fee estimates: ${r.unknown_expense}</small></div>`;
       const sync = (info?.sync || []).map(x => `${esc(x.network)}: ${esc(new Date(x.completed_at).toLocaleString())} (${x.plan_count} plans; ${x.added_count} new, ${x.changed_count} changed, ${x.unavailable_count} unavailable)`).join(" · ");
-      const plans = (info?.plans || []).map((p,i) => `<details class="note"><summary><b>${esc(p.network)} ${esc(p.name)}</b> · ${N(p.price)} ${p.available ? "" : " · unavailable from supplier"}${p.active ? "" : " · disabled"}</summary>
+      const plans = (V.at==="pr"?info?.plans||[]:[]).map((p,i) => `<details class="note"><summary><b>${esc(p.network)} ${esc(p.name)}</b> · ${N(p.price)} ${p.available ? "" : " · unavailable from supplier"}${p.active ? "" : " · disabled"}</summary>
         <p class="sub">Supplier code: ${esc(p.variation_code)} · Cost: ${N(p.supplier_cost)} · Validity: ${esc(p.validity || "not supplied")}</p>
         <label for="vtu-type${i}">Markup method</label><select id="vtu-type${i}"><option value="fixed" ${p.markup_type === "fixed" ? "selected" : ""}>Fixed amount (₦)</option><option value="percentage" ${p.markup_type === "percentage" ? "selected" : ""}>Percentage</option></select>
         <label for="vtu-mark${i}">Markup</label><input id="vtu-mark${i}" type="number" min="0" step="0.01" value="${val(p.markup_value)}">
@@ -647,21 +636,23 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
         <button class="pill acc" data-act="vtuSave" data-v="${i}">Save plan</button></details>`).join("");
       const networkTotals = (report?.networks || []).map(n => `<tr><td>${esc(n.network)}</td><td>${n.completed}</td><td>${N(n.revenue)}</td><td>${N(n.supplier_cost)}</td><td>${N(n.gross_profit_known)}</td><td>${N(n.net_profit_known)}</td><td>${n.unknown_cost} / ${n.unknown_expense}</td></tr>`).join("");
       const bundles = (report?.bundles || []).map(b => `<tr><td>${esc(b.network)} ${esc(b.plan)}</td><td>${b.completed}</td><td>${N(b.revenue)}</td><td>${N(b.supplier_cost)}</td><td>${N(b.gross_profit_known)}</td><td>${N(b.net_profit_known)}</td><td>${b.unknown_cost} / ${b.unknown_expense}</td></tr>`).join("");
-      return withPending.slice(0,-6) + `<h3>Supplier plans</h3>${info?.syncError ? "<p>Catalogue unavailable. Check that the VTU.ng catalogue migration has been applied.</p>" : ""}<p class="sub">Last successful sync: ${sync || "none yet"}. Supplier errors keep the previous catalogue. Set fees to estimate net profit.</p>
-        <button class="pill acc" data-act="vtuSync">Sync Supplier Plans</button><p>${esc(V.vtuSyncResult || "")}</p>${plans || "<p>No saved data plans.</p>"}
+      if (V.at==="supplier") return slot(`<h3>Catalogue connection</h3>${info?.syncError ? "<p>Catalogue unavailable. Check that the VTU.ng catalogue migration has been applied.</p>" : ""}<p class="sub">Last successful sync: ${sync || "none yet"}. Supplier errors keep the previous catalogue. Set fees to estimate net profit.</p>
+        <button class="pill acc" data-act="vtuSync">Sync Supplier Plans</button><p>${esc(V.vtuSyncResult || "")}</p><p class="sub">Check the supplier connection and balance on demand below.</p>`);
+      if (V.at==="pr") return slot(`<h3>VTU.ng plan prices</h3>${plans || "<p>No saved supplier plans.</p>"}`);
+      return slot(`
         <h3>Data profit</h3><p class="sub">Profit totals include completed orders with known supplier costs. Net profit also requires fee estimates. Pending and failed orders are separate.</p>
         ${report ? metric("Since catalogue update",report.all)+metric("Today",report.day)+metric("This week",report.week)+metric("This month",report.month) : "<p>Profit report unavailable.</p>"}
         ${networkTotals ? `<h4>By network</h4><div class="scroll glass"><table><tr><th>Network</th><th>Completed</th><th>Revenue</th><th>Supplier cost</th><th>Gross</th><th>Estimated net</th><th>Missing cost / fees</th></tr>${networkTotals}</table></div>` : ""}
-        ${bundles ? `<h4>By bundle</h4><div class="scroll glass"><table><tr><th>Network and bundle</th><th>Completed</th><th>Revenue</th><th>Supplier cost</th><th>Gross</th><th>Estimated net</th><th>Missing cost / fees</th></tr>${bundles}</table></div>` : ""}</div>`;
+        ${bundles ? `<h4>By bundle</h4><div class="scroll glass"><table><tr><th>Network and bundle</th><th>Completed</th><th>Revenue</th><th>Supplier cost</th><th>Gross</th><th>Estimated net</th><th>Missing cost / fees</th></tr>${bundles}</table></div>` : ""}`);
     }
-    if (S.user?.role !== "admin" || V.at !== "opay") return withPending;
+    if (S.user?.role !== "admin" || S.user.suspended || V.at !== "opay") return h;
     const rows = queue.map(d => `<tr><td>${esc(d.profiles?.email || "")}</td><td>${depositMoney(d.amount)}</td><td><code>${esc(d.transfer_ref)}</code><br><small>${esc(depositDate(d.created_at))}</small></td><td>
       <input name="verifiedRef" aria-label="Reference verified in OPay" placeholder="Reference verified in OPay" maxlength="100">
       <button class="pill acc" data-act="opayReview" data-v="${esc(d.id)}|approved">Approve</button>
       <button class="pill glass" data-act="opayReview" data-v="${esc(d.id)}|rejected">Reject</button></td></tr>`).join("");
-    return withPending.slice(0,-6) + `<p class="sub">Open OPay and match the exact amount and transaction reference to a completed incoming transfer before approving.</p>
+    return slot(`<h3>OPay deposits (${queue.length} awaiting review)</h3><p class="sub">Open OPay and match the exact amount and transaction reference to a completed incoming transfer before approving.</p>
       <div class="row"><button class="pill glass" data-act="opayRefresh">Refresh deposits</button></div>
-      ${queueError ? '<p>Could not load OPay deposits. Check that the deposit migration has been applied.</p>' : rows ? '<div class="scroll glass"><table><tr><th>Customer</th><th>Amount</th><th>Claimed transaction</th><th>Review</th></tr>' + rows + '</table></div>' : '<p>No pending deposits.</p>'}</div>`;
+      ${queueError ? '<p>Could not load OPay deposits. Check that the deposit migration has been applied.</p>' : rows ? '<div class="scroll glass"><table><tr><th>Customer</th><th>Amount</th><th>Claimed transaction</th><th>Review</th></tr>' + rows + '</table></div>' : '<p>No pending deposits.</p>'}`);
   };
   const w1 = PAGES.wallet; PAGES.wallet = () => { const h = w1(); if (!S.user) return h;
     const methods = korapayCard("wallet-") + opayCard("wallet-") + dvaCard();
@@ -801,7 +792,9 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
     try {
       const {openSupport}=await import("/support.js");
       if(root!==mounted || route!==V.r || !token)return;
-      supportPage=openSupport({root,api,sb,presence,availabilityButton,route,upload});
+      supportPage=openSupport({root,api,sb,presence,availabilityButton,route,upload,onCustomerOrders(email){
+        V.at="od"; customerOrderFilter=email; go("admin");
+      }});
     }catch{
       if(root===mounted){
         root.innerHTML='<button class="pill glass">Retry loading support</button>';
@@ -844,17 +837,31 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
     } catch { $("desk-status").textContent = "Support could not load. Please reopen and retry."; }
   });
   const adminWithPayments = PAGES.admin;
+  let control, controlLoading, customerOrderFilter, controlError=false;
+  const loadControl = () => controlLoading ??= import("/control-centre.js").then(({createControl}) => {
+    control=createControl({api,render,load,active:()=>S.user?.role==="admin"&&!S.user.suspended&&V.r==="admin",tab:()=>V.at||"ov",openSupportCustomer(id){
+      history.pushState({gigasub:true,previous:true,conversation:id},"","#inbox");render();
+    }});
+    if(V.r==="admin")render();
+  }).catch(()=>{controlError=true;if(V.r==="admin")render();});
   PAGES.admin = () => {
     const html = adminWithPayments();
-    if (S.user?.role !== "admin") return html;
-    const actions = `<div class="row"><button class="pill glass" data-desk="refund">Manage refunds</button>
-      ${availabilityButton()}
-      <button class="pill acc" data-desk="chat">Support inbox · <span id="support-count" aria-live="polite">${unreadCount}</span> unread</button>
+    if (S.user?.role !== "admin" || S.user.suspended) return html;
+    const section=V.at||"ov";
+    const supportActions = `<div class="row">${availabilityButton()}
+      <a class="pill acc" href="#inbox">Support inbox · <span id="support-count" aria-live="polite">${unreadCount}</span> unread</a>
       ${V.pushKey&&V.pushSupported&&!V.pushDevice?'<button class="pill glass" data-act="pushOn">Enable notifications</button>':
         !V.pushKey&&window.Notification?.permission==="default"?'<button class="pill glass" data-act="deskNotify">Enable browser alerts</button>':""}</div>`;
-    if (V.at==="st") return actions+html+
-      `<div class="note" style="overflow-wrap:anywhere">KoraPay webhook: ${esc(S.koraWebhook||S.koraIssue||"Configure KoraPay in Vercel first")}</div>`;
-    return actions+html;
+    const local = ["ov","us","od","opay","logs","docs","roles","health","supplier"].includes(section);
+    if(local&&!control&&!controlError)void loadControl();
+    if (section==="od" && control && customerOrderFilter) {
+      control.filterOrders(customerOrderFilter);customerOrderFilter=null;
+    }
+    const controls=local?(control?control.html(section):controlError?'<p>Could not load the controls. Reload this page to try again.</p>':'<p role="status">Loading controls…</p>'):"";
+    const extra = section==="support-ops"?supportActions:
+      section==="st"?`<div class="note">KoraPay webhook: ${esc(S.koraWebhook||S.koraIssue||"Configure KoraPay in Vercel first")}</div>`:
+      ["od","opay"].includes(section)?'<div class="row"><button class="pill glass" data-desk="refund">Manage refunds</button></div>':"";
+    return html.replace("<!--control-tail-->",()=>extra+controls);
   };
   const newPw = () => { const d = document.createElement("div"); d.className = "rcw";
     d.innerHTML = '<div class="rcp"><h3>Choose a new password</h3><label for="np">New password</label><input id="np" type="password" autocomplete="new-password"><div class="msg" id="npm"></div><div class="row"><button class="pill acc" id="nps">Save password</button></div></div>';
@@ -876,7 +883,7 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
     if (ev === "INITIAL_SESSION" && !s && callbackSession) return;
     if (["SIGNED_IN", "INITIAL_SESSION"].includes(ev) && nextToken && token === nextToken && (S.user || pendingToken === nextToken)) return;
     if (token !== nextToken && ev!=="TOKEN_REFRESHED") {
-      stopInbox(); stopSupport();
+      stopInbox(); stopSupport(); control?.reset(); customerOrderFilter=null;
       S.user=null;S.users=[];S.funds=[];S.orders=[];S.sched=[];S.vtuAdmin=null;
       V.pn=null;V.ph="";V.open="";V.cf=null;V.done=null;
       if(ev==="SIGNED_OUT"){

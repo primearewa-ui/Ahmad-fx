@@ -44,20 +44,19 @@ export default async function handler(req, res) {
       if (kora) out.koraWebhook = kora.origin + "/api/webhooks/korapay";
       else out.koraIssue = korapaySetupIssues().join(". ") + ". Check this deployment’s Vercel variables and redeploy.";
     }
-    const isA = u.role === "admin";
-    out.user = { name: u.name, email: u.email, role: u.role, code: u.ref_code };
+    const isA = u.role === "admin" && !u.suspended;
+    out.user = { name: u.name, email: u.email, role: u.role, suspended: !!u.suspended, code: u.ref_code };
     let oq = admin.from("orders").select("*, profiles(email)").order("id", { ascending: false }).limit(300);
     let fq = admin.from("funds").select("*, profiles(email)").order("id", { ascending: false }).limit(100);
-    if (!isA) { oq = oq.eq("user_id", u.id); fq = fq.eq("user_id", u.id); }
+    oq = oq.eq("user_id",u.id); fq = fq.eq("user_id",u.id);
     const deposits = admin.from("opay_deposits").select("id,amount,transfer_ref,status,created_at")
       .eq("user_id", u.id).order("created_at", { ascending: false }).limit(20);
     const queue = isA ? admin.from("opay_deposits").select("id,amount,transfer_ref,created_at,profiles!opay_deposits_user_id_fkey(email)")
       .eq("status", "pending").order("created_at").limit(100) : { data: [] };
-    const [o, f, ct, cl, sc, pr, al, un, dep, pending] = await Promise.all([oq, fq,
+    const [o, f, ct, cl, sc, al, un, dep, pending] = await Promise.all([oq, fq,
       admin.from("contacts").select("*").eq("user_id", u.id).order("id"),
       admin.from("mission_claims").select("*").eq("user_id", u.id).order("week", { ascending: false }).limit(10),
       admin.from("schedules").select("*").eq("user_id", u.id).eq("active", true).order("id"),
-      isA ? admin.from("profiles").select("id,name,email,balance,points,streak,last_checkin,suspended,pin_hash,tier").order("created_at") : { data: [] },
       admin.from("price_alerts").select("*").eq("user_id", u.id).order("id"),
       admin.from("user_notices").select("*").eq("user_id", u.id).order("id"), deposits, queue]);
     out.opay = { account: dep.error || u.suspended ? null : opayAccount(), history: dep.data || [],
@@ -70,7 +69,7 @@ export default async function handler(req, res) {
       al: (al.data || []).map(x => ({ id: x.id, net: x.grp, plan: x.plan, price: +x.target, done: !x.active })) };
     out.rm = u.email_receipts !== false;
     out.notices = out.notices.concat((un.data || []).map(x => ({ id: "u" + x.id, t: brandCopy(x.title), m: brandCopy(x.message), d: new Date(x.created_at).toDateString().slice(0, 10), at: x.created_at }))).sort((a, b) => new Date(a.at) - new Date(b.at));
-    out.users = isA ? (pr.data || []).map(p => p.id === u.id ? self : base(p)) : [self];
+    out.users = [self];
     out.sched = (sc.data || []).map(s => ({ id: s.id, label: s.label, days: s.every_days, next: s.next_run, last: s.last_status || "" }));
   }
   res.json(out);

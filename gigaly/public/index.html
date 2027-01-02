@@ -442,6 +442,18 @@ button,a[href],summary,[role="button"]{touch-action:manipulation}
   font-size:max(16px,1rem)
  }
 }
+.control-title{margin-bottom:1rem}
+.control-layout{display:grid;grid-template-columns:minmax(180px,220px) minmax(0,1fr);gap:1rem;align-items:start}
+.control-nav{border-radius:18px;padding:.75rem;display:grid;gap:.7rem}
+.control-nav h3{font-size:.78rem;line-height:1.35;margin:0 .5rem .25rem;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
+.control-nav button{display:block;width:100%;min-height:44px;text-align:left;padding:.45rem .55rem;border:1px solid transparent;border-radius:10px;background:transparent;color:inherit}
+.control-nav button[aria-pressed="true"]{border-color:var(--glass-b);background:var(--glass);font-weight:700}
+.control-body{min-width:0;overflow-wrap:anywhere}
+.control-body td,.control-body th{white-space:normal}
+.control-body .scroll{max-width:100%;overflow:auto}
+.control-body .scroll table{min-width:460px}
+.control-body button:focus-visible,.control-nav button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+@media(max-width:760px){.control-layout{grid-template-columns:minmax(0,1fr)}.control-nav{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 </head>
 <body class="auth-loading">
@@ -489,6 +501,7 @@ button,a[href],summary,[role="button"]{touch-action:manipulation}
       </div>
     </section>
     <nav class="foot-links" aria-label="Information and policies">
+      <a href="/docs">Help Centre</a>
       <a href="#refund-policy">Refund Policy</a>
       <a href="#about">About and contact</a>
       <a href="#terms">Terms and privacy</a>
@@ -702,7 +715,7 @@ function gate(){return `<div class="page"><div class="card glass narrow"><h2>Log
 const API=[["api","API keys","Create and manage your key"],["docs","Endpoints","Every request you can make"],["examples","Code examples","Copy, paste and start selling"]];
 PAGES.docs=PAGES.examples=PAGES.api;
 function render(){const r=location.hash.slice(1)||"buy",pg=PAGES[r]?r:"buy";
-V.r=pg;const ad=S.user&&S.user.role==="admin",cur=t=>t===pg?'aria-current="page"':"",inApi=API.some(a=>a[0]===pg);
+V.r=pg;const ad=S.user?.role==="admin"&&!S.user.suspended,cur=t=>t===pg?'aria-current="page"':"",inApi=API.some(a=>a[0]===pg);
 const apiLinks=()=>API.map(a=>`<a class="mi" href="#${a[0]}" ${cur(a[0])}><b>${a[1]}</b><span>${a[2]}</span></a>`).join("");
 $("menu").innerHTML=`<a href="#buy" ${cur("buy")}>Services</a><a href="#wallet" ${cur("wallet")}>Wallet</a><span class="mw"><button class="mb" data-act="pop" aria-expanded="${V.open==="api"}" aria-haspopup="true" ${inApi?'aria-current="page"':""}>API ▾</button>${V.open==="api"?`<div class="pop">${apiLinks()}</div>`:""}</span>${ad?`<a href="#admin" ${cur("admin")}>Admin</a>`:""}`;
 $("sheet").innerHTML=V.open==="sheet"?`<div class="sheet glass" role="dialog" aria-label="Menu"><a class="mi" href="#buy" ${cur("buy")}><b>Services</b><span>Data, airtime, pins and bills</span></a><a class="mi" href="#wallet" ${cur("wallet")}><b>Wallet</b><span>Balance and order history</span></a><p class="gl">API for resellers</p>${apiLinks()}${ad?`<a class="mi" href="#admin" ${cur("admin")}><b>Admin</b><span>Prices, users and orders</span></a>`:""}<a class="mi" href="${SUPPORT_URL}"><b>Support</b><span>Chat with us on WhatsApp</span></a><button class="mi" data-act="install"><b>Install app</b><span>Add GIGASUB to your home screen</span></button><button class="mi" data-act="theme"><b>Switch theme</b><span>Light or dark</span></button></div>`:"";
@@ -852,7 +865,7 @@ PAGES.signup=PAGES.login=()=>{const s=V.mode==="signup";return `<div class="auth
 <path fill="#FBBC05" d="M11.5 28a13 13 0 0 1 0-8v-5.8H4.3a22 22 0 0 0 0 19.6Z"/>
 <path fill="#EA4335" d="M24 10.7c3.3 0 6 1.1 8.3 3.3l6.3-6.3A21 21 0 0 0 24 2 22 22 0 0 0 4.3 14.2l7.2 5.8A13.2 13.2 0 0 1 24 10.7"/>
 </svg>Continue with Google</button><div class="email-divider">or use email</div>${s?`<label for="nm">Full name</label><input id="nm" autocomplete="name">`:""}<label for="em">Email</label><input id="em" type="email" autocomplete="email"><label for="pw">Password</label><div class="pwrow"><input id="pw" type="password" autocomplete="${s?"new-password":"current-password"}"><button type="button" class="eye" data-act="eye" aria-label="Show or hide password">${ico("eye",18)}</button></div>${msg()}<button class="buy" data-act="auth">${s?"Create account":"Log in"}</button>${s?`<p class="sub" style="font-size:13px;margin-top:10px">By creating an account you agree to the <a href="#terms" style="color:var(--acc)">Terms</a>.</p>`:`<div class="row"><button class="pill glass" data-act="forgot">Forgot password?</button></div>`}<div class="row"><button class="pill glass" data-act="quickShop" data-v="data">${ico("phone",17)} Buy Data on mini-phone</button><a href="#buy">Browse services</a></div></div></div>`};
-PAGES.help=()=>`<div class="page"><h2 style="margin-bottom:14px">Help</h2><div class="split"><div>${FAQ.map(f=>`<details class="faq glass"><summary>${f[0]}</summary><p class="sub">${f[1]}</p></details>`).join("")}</div><div class="card glass"><h3 style="margin-bottom:6px">Need a hand?</h3><p class="sub">Send your order ID and we will check it.</p>${supportLinks()}<h3 style="margin:16px 0 6px">How it works</h3><p class="sub">1. Create an account. 2. Add money to your wallet. 3. Pick a service, enter the number and approve with your PIN.</p><div class="row"><a class="pill glass" href="#terms">Terms</a><a class="pill glass" href="#about">About</a></div></div></div></div>`;
+PAGES.help=()=>`<div class="page"><h2 style="margin-bottom:14px">Help</h2><p><a class="pill acc" href="/docs">Browse the Help Centre</a></p><div class="split"><div>${FAQ.map(f=>`<details class="faq glass"><summary>${f[0]}</summary><p class="sub">${f[1]}</p></details>`).join("")}</div><div class="card glass"><h3 style="margin-bottom:6px">Need a hand?</h3><p class="sub">Send your order ID and we will check it.</p>${supportLinks()}<h3 style="margin:16px 0 6px">How it works</h3><p class="sub">1. Create an account. 2. Add money to your wallet. 3. Pick a service, enter the number and approve with your PIN.</p><div class="row"><a class="pill glass" href="#terms">Terms</a><a class="pill glass" href="#about">About</a></div></div></div></div>`;
 PAGES.rewards=gated(()=>MT("Rewards",SCR.rew()));PAGES.insights=gated(()=>MT("Insights",SCR.ins()));PAGES.contacts=gated(()=>MT("Contacts",SCR.con()));PAGES.auto=gated(()=>MT("Auto-buy",SCR.auto()));
 PAGES.planner=()=>MT("Data planner",SCR.plan());PAGES.calc=()=>MT("Calculator",SCR.calc());PAGES.memo=()=>MT("Memo",SCR.memo());PAGES.prices=()=>MT("Prices",SCR.prc());PAGES.settings=()=>MT("Settings",SCR.set());
 PAGES.notices=()=>{S.seen=S.notices.length;return MT("Notices",SCR.notes())};
@@ -950,7 +963,7 @@ if(SM[pg]&&!V.ph){
   if(V.svc!==SM[pg]){V.pi=0;V.done=null;say("")}
   V.svc=SM[pg];
 }
-const ad=S.user&&S.user.role==="admin",cur=t=>t===pg?'aria-current="page"':"",inApi=API.some(a=>a[0]===pg);
+const ad=S.user?.role==="admin"&&!S.user.suspended,cur=t=>t===pg?'aria-current="page"':"",inApi=API.some(a=>a[0]===pg);
 const L=(h,i,t)=>`<a href="#${h}" ${cur(h)}>${ico(i,18)}<span>${t}</span></a>`;
 const apiLinks=()=>API.map(a=>`<a class="mi" href="#${a[0]}" ${cur(a[0])}><b>${a[1]}</b><span>${a[2]}</span></a>`).join("");
 $("menu").innerHTML=L("buy","home","Home")+L("wallet","wallet","Wallet")+L("rewards","trophy","Rewards")+L("tools","grid","Tools")+L("help","help","Help")+L("support","help","Support")+`<span class="mw"><button class="mb" data-act="pop" aria-expanded="${V.open==="api"}" aria-haspopup="true" ${inApi?'aria-current="page"':""}>${ico("code",18)}<span>API</span></button>${V.open==="api"?`<div class="pop">${apiLinks()}</div>`:""}</span>`+(ad?L("admin","shield","Admin"):"");
@@ -991,18 +1004,21 @@ if(V.bkres)return `<p class="sub">${V.bkres.filter(r=>r[1]==="Sent").length} of 
 return `<p class="sub">Paste up to 50 numbers, one per line. Everyone gets the same plan.</p><div class="seg"><button data-act="bkset" data-v="data" aria-pressed="${!g}">Data</button><button data-act="bkset" data-v="airtime" aria-pressed="${g}">Airtime</button></div>${netRow()}${g?`<label for="${px}ba">Amount for each number (₦50 to ₦50,000)</label><input id="${px}ba" inputmode="numeric" placeholder="500" value="${esc(V.ba||"")}">`:list(V.net)}<label for="${px}bk">Numbers</label><textarea id="${px}bk" rows="5" placeholder="08012345678">${esc(V.bk||"")}</textarea><p class="sub" id="${px}bks">${(()=>{const{L,t}=bkTotal();return L.length+" valid number"+(L.length===1?"":"s")+" · total "+N(t)})()}</p>${msg()}<button class="buy" data-act="bkgo">Review and pay</button>`},
 alr:c=>{if(!S.user)return needLogin("Price alerts");const px=c||"",L=me().al||[];return `<p class="sub">Pick a plan and a price. You get a notice when it drops to that price or lower.</p>${netRow()}${list(V.net)}<label for="${px}alp">Alert me at or below (₦)</label><input id="${px}alp" inputmode="numeric" value="${esc(V.alp||"")}">${msg()}<button class="buy" data-act="aladd">Set alert</button>${L.map((a,i)=>`<div class="note"><b>${esc(a.net)} ${esc(a.plan)}</b> <small>at or below ${N(a.price)}${a.done?" · sent":""}</small><div class="row" style="margin:6px 0 0"><button class="pill glass" data-act="aldel" data-v="${i}">Remove</button></div></div>`).join("")}`}});
 PAGES.bulk=gated(()=>MT("Bulk buy",SCR.bulk()));PAGES.alerts=gated(()=>MT("Price alerts",SCR.alr()));
-const AT=[["ov","Overview"],["us","Users"],["od","Orders"],["pr","Prices"],["nt","Announcements"],["push","Notifications"],["st","Settings"]];
-const fbar=ph=>`<input id="fq" placeholder="${ph}" aria-label="${ph}" value="${esc(V.fq||"")}" style="margin-bottom:10px">`;
-PAGES.admin=()=>{if(!S.user||S.user.role!=="admin")return `<div class="page"><div class="card glass narrow"><h2>Admins only</h2><p class="sub">Log in with an admin account to manage prices, users and orders.</p><div class="row"><a class="pill acc" href="#login">Go to login</a></div></div></div>`;
-const t=V.at||"ov",q=(V.fq||"").toLowerCase(),rev=S.orders.reduce((a,o)=>a+o.amt,0);let b="";
-if(t==="ov")b=`<div class="grid3"><div class="stat glass"><b>${S.users.length}</b><span>Users</span></div><div class="stat glass"><b>${S.orders.length}</b><span>Orders</span></div><div class="stat glass"><b>${N(rev)}</b><span>Sales</span></div></div>${chart()}`;
-if(t==="us")b=`${fbar("Search users")}<div class="msg ok">${esc(V.cm||"")}</div><div class="scroll glass"><table><tr><th>Name</th><th>Email</th><th>Balance</th><th>Actions</th></tr>${S.users.map((u,i)=>[u,i]).filter(x=>!q||(x[0].name+x[0].email).toLowerCase().includes(q)).map(([u,i])=>`<tr><td>${esc(u.name)}</td><td>${esc(u.email)}</td><td>${N(u.balance)}${u.off?' <span class="tag" style="background:rgba(229,72,77,.15);color:var(--bad)">Suspended</span>':""}</td><td><input id="cr${i}" type="number" min="1" placeholder="₦ amount" aria-label="Amount for ${esc(u.name)}"> <button class="pill acc" data-act="credit" data-v="${i}">Credit</button> <button class="pill glass" data-act="debit" data-v="${i}">Debit</button> <button class="pill glass" data-act="susp" data-v="${i}">${u.off?"Restore":"Suspend"}</button> <button class="pill glass" data-act="pinreset" data-v="${i}">Reset PIN</button></td></tr>`).join("")}</table></div>`;
-if(t==="od")b=`${fbar("Search orders")}<div class="row"><button class="pill glass" data-act="csv">Export CSV</button></div>${orders(S.orders.slice().reverse().filter(o=>!q||(o.id+o.u+o.phone+o.net+o.plan).toLowerCase().includes(q)),true)}`;
-if(t==="pr")b=`<p class="sub">${S.cfg.vtuCatalogue?"Manage VTU.ng data prices in Data pricing & profit. Other services are below.":"Change a price and the storefront updates straight away. Users with a price alert are told."}</p>${Object.keys(S.plans).filter(n=>!S.cfg.vtuCatalogue||!(n in C)).map(n=>`<div class="scroll glass" style="margin:10px 0"><table><tr><th><span class="dot" style="background:${C[n]||"var(--mute)"};display:inline-block;margin-right:8px"></span>${n}</th>${S.plans[n].map(p=>`<th>${p[0]}</th>`).join("")}</tr><tr><td>Price (₦)</td>${S.plans[n].map((p,i)=>`<td><input type="number" min="0" value="${p[1]}" data-price="${n}|${i}" aria-label="${n} ${p[0]} price"></td>`).join("")}</tr></table></div>`).join("")}`;
+const CONTROL_GROUPS=[
+ ["Overview",[["ov","Dashboard"],["reports","Analytics and Reports"]]],
+ ["Business Management",[["us","Customers"],["od","Transactions"],["opay","Wallet and Finance"],["pr","Data Plans and Pricing"],["supplier","Supplier Management"]]],
+ ["Operations",[["support-ops","Live Support"],["push","Notifications"],["nt","Announcements"]]],
+ ["Security and System",[["roles","Admin Roles and Permissions"],["logs","Activity Logs"],["health","Backups and Database Health"],["docs","Documentation"],["st","Platform Settings"]]]
+];
+PAGES.admin=()=>{if(S.user?.role!=="admin"||S.user.suspended)return `<div class="page"><div class="card glass narrow"><h2>Admins only</h2><p class="sub">Log in with an admin account to manage GigaSub.</p><a class="pill acc" href="#login">Go to login</a></div></div>`;
+const t=V.at||"ov",title=CONTROL_GROUPS.flatMap(g=>g[1]).find(a=>a[0]===t)?.[1]||"Dashboard";let b="";
+if(t==="pr")b=`<p class="sub">${S.cfg.vtuCatalogue?"Manage VTU.ng plans and prices below, alongside the other services.":"Change a price and the storefront updates straight away. Users with a price alert are told."}</p>${Object.keys(S.plans).filter(n=>!S.cfg.vtuCatalogue||!(n in C)).map(n=>`<div class="scroll glass" style="margin:10px 0"><table><tr><th><span class="dot" style="background:${C[n]||"var(--mute)"};display:inline-block;margin-right:8px"></span>${n}</th>${S.plans[n].map(p=>`<th>${p[0]}</th>`).join("")}</tr><tr><td>Price (₦)</td>${S.plans[n].map((p,i)=>`<td><input type="number" min="0" value="${p[1]}" data-price="${n}|${i}" aria-label="${n} ${p[0]} price"></td>`).join("")}</tr></table></div>`).join("")}`;
 if(t==="push")b=pushComposer();
 if(t==="nt")b=`<p class="sub">Announcements appear in GIGASUB’s Notices and stay there until you delete them.</p><div class="card glass" style="margin:12px 0"><label style="margin-top:0" for="nt">Title</label><input id="nt" maxlength="60"><label for="nm2">Message</label><input id="nm2" maxlength="200">${msg()}<div class="row"><button class="pill acc" data-act="post">Post announcement</button></div>${S.notices.slice().reverse().map(n=>`<div class="row" style="justify-content:space-between;align-items:center;border-top:1px solid var(--line);margin:0;padding:10px 0"><span><b>${esc(n.t)}</b><br><span class="sub" style="font-size:13px">${esc(n.m)}</span></span><button class="pill glass" data-act="delnote" data-v="${n.id}">Delete</button></div>`).join("")}</div>`;
 if(t==="st")b=`<div class="card glass" style="margin:12px 0">${msg()}<p class="sub">Customer support</p>${supportLinks()}<label for="cdev">Developer WhatsApp number (start with 234)</label><input id="cdev" inputmode="numeric" value="${esc(S.cfg.dev)}"><label for="cbonus">Referral bonus (₦)</label><input id="cbonus" inputmode="numeric" value="${S.cfg.bonus}"><label for="cptv">Reward for 1,000 points (₦, 0 turns it off)</label><input id="cptv" inputmode="numeric" value="${S.cfg.ptv}"><label for="crd">Reseller discount (% off data, pins and TV, 0 turns it off)</label><input id="crd" inputmode="numeric" value="${S.cfg.rdisc}"><label for="crf">Reseller upgrade fee (₦)</label><input id="crf" inputmode="numeric" value="${S.cfg.rfee}"><label>Pause a service (highlighted means paused)</label><div class="tabs">${SV.map(s=>`<button data-act="pause" data-v="${s[0]}" aria-pressed="${!!S.cfg.off[s[0]]}">${s[1]}${S.cfg.off[s[0]]?" (paused)":""}</button>`).join("")}</div><div class="row"><button class="pill acc" data-act="savecfg">Save settings</button></div></div>`;
-return `<div class="page"><h2 style="margin-bottom:12px">Admin</h2><div class="tabs">${AT.map(a=>`<button data-act="atab" data-v="${a[0]}" aria-pressed="${t===a[0]}">${a[1]}</button>`).join("")}</div>${b}</div>`};
+return `<div class="page"><header class="control-title"><p class="sub">GigaSub administration</p><h2>Owner Control Center</h2></header><div class="control-layout">
+ <nav class="control-nav glass" aria-label="Administration">${CONTROL_GROUPS.map(([group,links])=>`<div><h3>${group}</h3>${links.map(([id,label])=>`<button id="control-nav-${id}" data-act="atab" data-v="${id}" aria-pressed="${id===t}">${label}</button>`).join("")}</div>`).join("")}</nav>
+ <section class="control-body" aria-labelledby="control-section-title"><h3 id="control-section-title">${title}</h3>${b}<!--control-tail--></section></div></div>`};
 /*v3*/
 IC.out="M9 4H5v16h4M16 8l4 4-4 4M20 12H9";
 const gbOf=n=>{const v=parseFloat(n)||0;return /MB/i.test(n)?v/1024:v};
