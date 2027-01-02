@@ -26,7 +26,8 @@ test("installed Gigaly caches its actual network and launcher images and serves 
     handlers.fetch({request:{method:"GET",url:origin+path},respondWith:value=>{result=value;}});
     assert.deepEqual(await result,await read(path));
   }
-  for (const path of ["/api/state","/v1/orders"]) {
-    handlers.fetch({request:{method:"GET",url:origin+path},respondWith:()=>assert.fail("Private API must bypass the cache")});
+  assert.deepEqual([...files.keys()].sort(), [...expected].sort());
+  for (const path of ["/", "/?google=return&code=test", "/prod.js", "/support.js", "/api/state", "/api/topup", "/v1/orders"]) {
+    handlers.fetch({request:{method:"GET",url:origin+path},respondWith:()=>assert.fail("Pages, scripts and APIs must bypass the cache")});
   }
 });

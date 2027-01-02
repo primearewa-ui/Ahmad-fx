@@ -25,7 +25,7 @@
 <link rel="icon" type="image/svg+xml" href="/brand/gigaly-mark.svg">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="GIGASUB">
+<meta name="apple-mobile-web-app-title" content="GigaSub">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="apple-touch-icon" sizes="180x180" href="/brand/gigaly-apple-180.png">
 <link rel="preload" as="image" href="/brand/gigaly-mark.svg">
@@ -697,7 +697,7 @@ function render(){const r=location.hash.slice(1)||"buy",pg=PAGES[r]?r:"buy";
 V.r=pg;const ad=S.user&&S.user.role==="admin",cur=t=>t===pg?'aria-current="page"':"",inApi=API.some(a=>a[0]===pg);
 const apiLinks=()=>API.map(a=>`<a class="mi" href="#${a[0]}" ${cur(a[0])}><b>${a[1]}</b><span>${a[2]}</span></a>`).join("");
 $("menu").innerHTML=`<a href="#buy" ${cur("buy")}>Services</a><a href="#wallet" ${cur("wallet")}>Wallet</a><span class="mw"><button class="mb" data-act="pop" aria-expanded="${V.open==="api"}" aria-haspopup="true" ${inApi?'aria-current="page"':""}>API ▾</button>${V.open==="api"?`<div class="pop">${apiLinks()}</div>`:""}</span>${ad?`<a href="#admin" ${cur("admin")}>Admin</a>`:""}`;
-$("sheet").innerHTML=V.open==="sheet"?`<div class="sheet glass" role="dialog" aria-label="Menu"><a class="mi" href="#buy" ${cur("buy")}><b>Services</b><span>Data, airtime, pins and bills</span></a><a class="mi" href="#wallet" ${cur("wallet")}><b>Wallet</b><span>Balance and order history</span></a><p class="gl">API for resellers</p>${apiLinks()}${ad?`<a class="mi" href="#admin" ${cur("admin")}><b>Admin</b><span>Prices, users and orders</span></a>`:""}<a class="mi" href="${SUPPORT_URL}"><b>Support</b><span>Chat with us on WhatsApp</span></a><button class="mi" data-act="install"><b>Install app</b><span>Add GIGASUB to your home screen</span></button><button class="mi" data-act="theme"><b>Switch theme</b><span>Light or dark</span></button></div>`:"";
+$("sheet").innerHTML=V.open==="sheet"?`<div class="sheet glass" role="dialog" aria-label="Menu"><a class="mi" href="#buy" ${cur("buy")}><b>Services</b><span>Data, airtime, pins and bills</span></a><a class="mi" href="#wallet" ${cur("wallet")}><b>Wallet</b><span>Balance and order history</span></a><p class="gl">API for resellers</p>${apiLinks()}${ad?`<a class="mi" href="#admin" ${cur("admin")}><b>Admin</b><span>Prices, users and orders</span></a>`:""}<a class="mi" href="${SUPPORT_URL}"><b>Support</b><span>Chat with us on WhatsApp</span></a>${V.pwaInstalled?"":'<button class="mi" data-act="install"><b>Install GigaSub</b><span>Add to your home screen</span></button>'}<button class="mi" data-act="theme"><b>Switch theme</b><span>Light or dark</span></button></div>`:"";
 $("burger").setAttribute("aria-expanded",V.open==="sheet");
 $("acct").innerHTML=S.user?`<span class="sub hs">${esc(S.user.name)}</span><button class="pill glass" data-act="logout">Log out</button>`:`<a class="pill acc" href="#signup">Sign up</a>`;
 const act=document.activeElement&&document.activeElement.id;try{$("app").innerHTML=PAGES[pg]();if(act&&$(act))$(act).focus()}catch(e){console.error(e)}try{rcWin()}catch(e){}drawPhone()}
@@ -947,7 +947,7 @@ const L=(h,i,t)=>`<a href="#${h}" ${cur(h)}>${ico(i,18)}<span>${t}</span></a>`;
 const apiLinks=()=>API.map(a=>`<a class="mi" href="#${a[0]}" ${cur(a[0])}><b>${a[1]}</b><span>${a[2]}</span></a>`).join("");
 $("menu").innerHTML=L("buy","home","Home")+L("wallet","wallet","Wallet")+L("rewards","trophy","Rewards")+L("tools","grid","Tools")+L("help","help","Help")+L("support","help","Support")+`<span class="mw"><button class="mb" data-act="pop" aria-expanded="${V.open==="api"}" aria-haspopup="true" ${inApi?'aria-current="page"':""}>${ico("code",18)}<span>API</span></button>${V.open==="api"?`<div class="pop">${apiLinks()}</div>`:""}</span>`+(ad?L("admin","shield","Admin"):"");
 const M=(h,i,t,d)=>`<a class="mi" href="#${h}" ${cur(h)}><b>${t}</b><span>${d}</span></a>`;
-$("sheet").innerHTML=V.open==="sheet"?`<div class="sheet glass" role="dialog" aria-label="Menu">${M("activity","receipt","Activity","Orders and receipts")}${M("tools","grid","Tools","Planner, calculator, memo and more")}${M("support","help","Live support","Messages and assistance")}${S.user?.agent?M("inbox","help","Agent inbox","Your assigned conversations"):""}${M("help","help","Help","FAQ and support")}<p class="gl">API for resellers</p>${apiLinks()}${ad?M("admin","shield","Admin","Prices, users and orders"):""}${M("settings","cog","Settings","Theme, PIN, vibration")}${M("terms","file","Terms and privacy","How we handle your money")}<button class="mi" data-act="install"><b>Install app</b><span>Add GIGASUB to your home screen</span></button><button class="mi" data-act="theme"><b>Switch theme</b><span>Light or dark</span></button>${S.user?`<button class="mi" data-act="logout"><b>Log out</b><span>${esc(S.user.email)}</span></button>`:""}</div>`:"";
+$("sheet").innerHTML=V.open==="sheet"?`<div class="sheet glass" role="dialog" aria-label="Menu">${M("activity","receipt","Activity","Orders and receipts")}${M("tools","grid","Tools","Planner, calculator, memo and more")}${M("support","help","Live support","Messages and assistance")}${S.user?.agent?M("inbox","help","Agent inbox","Your assigned conversations"):""}${M("help","help","Help","FAQ and support")}<p class="gl">API for resellers</p>${apiLinks()}${ad?M("admin","shield","Admin","Prices, users and orders"):""}${M("settings","cog","Settings","Theme, PIN, vibration")}${M("terms","file","Terms and privacy","How we handle your money")}${V.pwaInstalled?"":'<button class="mi" data-act="install"><b>Install GigaSub</b><span>Add to your home screen</span></button>'}<button class="mi" data-act="theme"><b>Switch theme</b><span>Light or dark</span></button>${S.user?`<button class="mi" data-act="logout"><b>Log out</b><span>${esc(S.user.email)}</span></button>`:""}</div>`:"";
 $("burger").setAttribute("aria-expanded",V.open==="sheet");
 $("tabbar").innerHTML=`<a href="#buy" ${cur("buy")}>${ico("home",22)}<span>Home</span></a><a href="#wallet" ${cur("wallet")}>${ico("wallet",22)}<span>Wallet</span></a><button class="tphone" data-act="ph" aria-label="Mini shop · Buy data or airtime">${ico("phone",24)}</button><a href="#rewards" ${cur("rewards")}>${ico("trophy",22)}<span>Rewards</span></a><button data-act="sheet" aria-label="More">${ico("more",22)}<span>More</span></button>`;
 $("acct").innerHTML=S.user?`<a class="av2" href="#settings" aria-label="Settings">${esc((S.user.name||"?").trim().charAt(0).toUpperCase())}</a><button class="pill glass lo" data-act="logout" aria-label="Log out">${ico("out",18)}<span>Log out</span></button>`:`<a class="pill glass" href="#login">Log in</a><a class="pill acc" href="#signup">Sign up</a>`;
@@ -1095,13 +1095,13 @@ const pushSettings=()=>{
   const enabled=V.pushDevice && window.Notification?.permission==="granted";
   const text=enabled?"Phone notifications are on for this device."
     : !V.pushKey?"Phone notifications are not available yet."
-    : !V.pushInstalled?"Install and open GIGASUB to turn on phone notifications."
+    : !V.runningStandalone?"Install and open GIGASUB to turn on phone notifications."
     : !V.pushSupported?"This device does not support phone notifications here."
     : !S.user?"Sign in to turn on phone notifications."
     : window.Notification?.permission==="denied"?"Notifications are blocked. Change permission in your device settings.":"Get updates from GIGASUB on this device.";
   return `<div class="card glass profile-edit"><h4>Phone notifications</h4><p class="sub">${text}</p>
   ${V.pushDevice?'<button class="pill glass" data-act="pushOff">Turn off</button>':
-    V.pushKey&&V.pushInstalled&&V.pushSupported&&S.user&&window.Notification?.permission!=="denied"
+    V.pushKey&&V.runningStandalone&&V.pushSupported&&S.user&&window.Notification?.permission!=="denied"
       ?'<button class="pill acc" data-act="pushOn">Turn on</button>':""}</div>`;
 };
 const settingsWithPush=SCR.set;

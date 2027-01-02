@@ -2,6 +2,20 @@
 try { const q = new URLSearchParams(location.search).get("ref"); if (q) localStorage.setItem("gigaly-ref", q.slice(0, 12)); } catch (e) {}
 (async () => {
   let cfg, sb, callbackSession = null;
+  const standalone = window.matchMedia("(display-mode: standalone)");
+  V.runningStandalone = standalone.matches || navigator.standalone === true;
+  V.pwaInstalled = V.runningStandalone;
+  let installPrompt = null;
+  window.addEventListener("beforeinstallprompt", e => {
+    e.preventDefault();
+    if (!V.pwaInstalled) installPrompt = e;
+  });
+  window.addEventListener("appinstalled", () => {
+    installPrompt = null;
+    V.pwaInstalled = true;
+    if (V.open === "sheet") render();
+    toast("GigaSub was installed.");
+  });
   const accountMessage = document.getElementById("account-wait-message");
   const accountRetry = document.getElementById("account-wait-retry");
   const accountSignout = document.getElementById("account-wait-signout");
@@ -123,7 +137,6 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
     ? navigator.serviceWorker.register("/service-worker.js").catch(() => { console.warn("App install support unavailable."); return null; })
     : Promise.resolve(null);
   V.pushKey = cfg.pushPublicKey;
-  V.pushInstalled = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
   V.pushSupported = "PushManager" in window && "Notification" in window && "serviceWorker" in navigator;
   const pushRegistration = async () => {
     const registered = await registration;
@@ -142,12 +155,6 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
       V.pushDetail = await r.json();
     }).catch(() => { V.pushDetailStatus = "Could not open this notification."; }).finally(render);
   }
-  let installPrompt = null;
-  window.addEventListener("beforeinstallprompt", e => {
-    e.preventDefault();
-    installPrompt = e;
-  });
-  window.addEventListener("appinstalled", () => { installPrompt = null; toast("GIGASUB was installed."); });
   let token = null, busy = false;
   const api = async (p, b, signal) => {
     const r = await fetch("/api/" + p, { method: b ? "POST" : "GET", signal,
@@ -408,18 +415,23 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
       await load();
     },
     async install() {
+      if (V.pwaInstalled) return;
       V.open = "";
       render();
-      if (installPrompt) {
-        await installPrompt.prompt();
-        const { outcome } = await installPrompt.userChoice;
-        installPrompt = null;
-        if (outcome === "accepted") toast("GIGASUB is installing.");
-        else toast("You can install GIGASUB later from your browser menu.");
-      } else if (/iphone|ipad|ipod/i.test(navigator.userAgent)) {
-        toast("Tap Share, then choose Add to Home Screen.");
+      const prompt = installPrompt;
+      installPrompt = null;
+      if (prompt) {
+        try {
+          await prompt.prompt();
+          const { outcome } = await prompt.userChoice;
+          if (outcome === "accepted") return;
+        } catch { /* The browser menu is still an option. */ }
+      }
+      if (/iphone|ipad|ipod/i.test(navigator.userAgent) ||
+          (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) {
+        toast("In Safari, tap Share, then Add to Home Screen.");
       } else {
-        toast("Open your browser menu and choose Install app or Add to Home screen.");
+        toast("Look for Install app or Add to Home screen in your browser menu.");
       }
     },
     opayAmount(v, button) {
@@ -510,7 +522,7 @@ try { const q = new URLSearchParams(location.search).get("ref"); if (q) localSto
       render();
     },
     async pushOn() {
-      if ((!V.pushInstalled && S.user?.role!=="admin") || !V.pushSupported || !V.pushKey || !S.user) return;
+      if ((!V.runningStandalone && S.user?.role!=="admin") || !V.pushSupported || !V.pushKey || !S.user) return;
       if (await Notification.requestPermission() !== "granted") { render(); return; }
       const r = await pushRegistration(), applicationServerKey = pushKeyBytes(V.pushKey);
       let existing = await r.pushManager.getSubscription();
