@@ -449,11 +449,24 @@ button,a[href],summary,[role="button"]{touch-action:manipulation}
 .control-nav button{display:block;width:100%;min-height:44px;text-align:left;padding:.45rem .55rem;border:1px solid transparent;border-radius:10px;background:transparent;color:inherit}
 .control-nav button[aria-pressed="true"]{border-color:var(--glass-b);background:var(--glass);font-weight:700}
 .control-body{min-width:0;overflow-wrap:anywhere}
-.control-body td,.control-body th{white-space:normal}
-.control-body .scroll{max-width:100%;overflow:auto}
-.control-body .scroll table{min-width:460px}
+.control-body .scroll{max-width:100%;overflow:auto;-webkit-overflow-scrolling:touch}
+.control-body .scroll table{width:max-content;min-width:100%}
+.control-body .scroll th,.control-body .scroll td{white-space:nowrap}
+.control-record-label{display:none}
 .control-body button:focus-visible,.control-nav button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
-@media(max-width:760px){.control-layout{grid-template-columns:minmax(0,1fr)}.control-nav{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){
+ .control-layout{grid-template-columns:minmax(0,1fr)}
+ .control-nav{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .control-body .control-records{overflow:visible}
+ .control-body .control-records table,.control-records tbody{display:block;width:100%;min-width:0}
+ .control-records thead{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ .control-records tbody tr{display:block;border-bottom:1px solid var(--line);padding:10px 14px}
+ .control-records tbody tr:last-child{border-bottom:0}
+ .control-body .control-records td{display:grid;grid-template-columns:minmax(0,6.5rem) minmax(0,1fr);gap:10px;padding:5px 0;border:0;white-space:normal}
+ .control-record-label{display:block;color:var(--mute);font-weight:600}
+ .control-record-value{min-width:0;overflow-wrap:anywhere}
+ .control-record-value .pill{max-width:100%;white-space:normal;overflow-wrap:anywhere;word-break:normal;text-align:left}
+}
 </style>
 </head>
 <body class="auth-loading">

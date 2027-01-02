@@ -5,7 +5,7 @@ const e = esc; // storefront escaping utility
 const money = value => value==null ? "Unavailable" : N(value);
 const date = value => value ? new Date(value).toLocaleString("en-NG",{timeZone:"Africa/Lagos"}) : "Unavailable";
 const button = (action,label,value="") => `<button type="button" class="pill glass" data-control="${action}" data-value="${e(value)}">${label}</button>`;
-const table = (headers,rows) => rows.length ? `<div class="scroll glass" tabindex="0" role="region" aria-label="${e(headers[0])} records"><table><thead><tr>${headers.map(h=>`<th scope="col">${h}</th>`).join("")}</tr></thead><tbody>${rows.map(row=>`<tr>${row.map(c=>`<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>` : "<p>No matching records.</p>";
+const table = (headers,rows) => rows.length ? `<div class="scroll glass control-records" tabindex="0" role="region" aria-label="${e(headers[0])} records"><table role="table"><thead role="rowgroup"><tr role="row">${headers.map(h=>`<th scope="col" role="columnheader">${e(h)}</th>`).join("")}</tr></thead><tbody role="rowgroup">${rows.map(row=>`<tr role="row">${row.map((c,i)=>`<td role="cell"><span class="control-record-label" aria-hidden="true">${e(headers[i])}</span><div class="control-record-value">${c}</div></td>`).join("")}</tr>`).join("")}</tbody></table></div>` : "<p>No matching records.</p>";
 const orderEntries = r => [r.ref,date(r.created_at),r.profiles?.email,[r.network,r.plan].filter(Boolean).join(" "),r.target,r.amount,r.status,r.supplier_ref];
 const orderHead = ["Reference","Created (Lagos)","Customer","Service","Recipient","Amount (NGN)","Status","Supplier ref"];
 const orders = rows => table(orderHead,rows.map(r=>orderEntries(r).map((x,i)=>i===0?button("order",e(x),x):i===5?money(x):e(x??"—"))));
